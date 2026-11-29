@@ -8,7 +8,9 @@ from middleware.auth import require_auth
 from services.mock_store import (
     get_mock_user, get_mock_patient_medications, get_mock_patient_timeline,
     get_mock_patient_records, add_mock_patient_record,
-    register_mock_patient, find_mock_user_by_email_or_name, MOCK_USERS, MOCK_PATIENT_ID_TO_UID
+    register_mock_patient, find_mock_user_by_email_or_name,
+    update_mock_patient_profile, build_patient_profile_dict,
+    MOCK_USERS, MOCK_PATIENT_ID_TO_UID
 )
 from datetime import datetime
 
@@ -41,6 +43,7 @@ def register_patient():
         w = profile.get('weight_kg') or 65
         bmi = round(w / ((h / 100) ** 2), 1)
         
+        profile_dict = build_patient_profile_dict(new_user)
         return jsonify({
             'success': True,
             'message': 'Patient registration complete.',
@@ -53,7 +56,7 @@ def register_patient():
                 'phone': new_user['phone'],
                 'role': 'patient',
             },
-            'profile': profile,
+            'profile': profile_dict,
             'token': f"token-{new_user['uid']}",
             'metrics': {
                 'health_score': 85,
@@ -108,7 +111,7 @@ def login_patient():
             # Fallback to default patient if testing with blank or default demo
             user = MOCK_USERS.get('mock-patient-uid-001')
         
-        profile = user.get('profile', {})
+        profile_dict = build_patient_profile_dict(user)
         return jsonify({
             'success': True,
             'user': {
@@ -119,7 +122,7 @@ def login_patient():
                 'phone': user.get('phone', ''),
                 'role': 'patient',
             },
-            'profile': profile,
+            'profile': profile_dict,
             'token': f"token-{user['uid']}"
         })
 
@@ -262,7 +265,15 @@ def update_profile():
     data = request.get_json(silent=True) or {}
 
     if _is_mock():
-        return jsonify({'success': True, 'message': 'Profile updated (mock mode)'})
+        updated = update_mock_patient_profile(patient_uid, data)
+        if not updated:
+            return _error('NOT_FOUND', 'Patient profile not found.', 404)
+        return jsonify({
+            'success': True,
+            'message': 'Profile updated successfully.',
+            'profile': updated,
+            'data': updated,
+        })
 
     try:
         from firebase_admin import firestore as admin_firestore

@@ -126,6 +126,9 @@ export const useConsultationStore = create((set, get) => ({
   removeSymptom: (symptom) => set({ symptoms: get().symptoms.filter(s => s !== symptom) }),
 
   addPrescription: (med) => set({ prescriptions: [...get().prescriptions, med] }),
+  updatePrescription: (index, field, value) => set({
+    prescriptions: get().prescriptions.map((p, i) => i === index ? { ...p, [field]: value } : p)
+  }),
   removePrescription: (index) => set({ prescriptions: get().prescriptions.filter((_, i) => i !== index) }),
 
   setAiSummary: (summary) => set({ aiSummary: summary }),

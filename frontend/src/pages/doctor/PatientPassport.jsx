@@ -73,9 +73,9 @@ export function PatientPassport() {
       const data = await doctorService.getPatientTimeline(patientId)
       const serverTimeline = data.timeline || []
 
-      // Also merge any local records from recordsStore if patient has uploaded them
+      // Also merge any local records from recordsStore explicitly belonging to this patient
       const localStoreRecords = useRecordsStore.getState().records || []
-      const relevantLocal = localStoreRecords.filter(r => !r.patient_id || r.patient_id === patientId || patientId === 'OH-P-AAAB2C3')
+      const relevantLocal = localStoreRecords.filter(r => r.patient_id && r.patient_id === patientId)
       const combined = [...serverTimeline]
       relevantLocal.forEach(lr => {
         const tlId = `tl-${lr.id}`

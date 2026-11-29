@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { 
   Mail, 
@@ -6,13 +7,16 @@ import {
   Award, 
   BookOpen, 
   ShieldCheck,
-  Edit2
+  Edit2,
+  Save,
+  X
 } from 'lucide-react'
 import { GlassCard, Button, Input } from '../../components/ui'
 import { useAuthStore } from '../../store/authStore'
+import doctorService from '../../services/doctorService'
 
 export function Profile() {
-  const { user } = useAuthStore()
+  const { user, token, setUser } = useAuthStore()
   const rawName = user?.name || 'Practitioner'
   const doctorName = rawName.toLowerCase().startsWith('dr') ? rawName : `Dr. ${rawName}`
   const docProfile = user?.doctor_profile || {}
@@ -22,6 +26,57 @@ export function Profile() {
   const phone = user?.phone || '+91 98765 43210'
   const experience = docProfile.experience || user?.experience || '5+ Years'
   const bio = docProfile.bio || user?.bio || `${doctorName} is a licensed medical specialist dedicated to evidence-based clinical care and patient safety.`
+
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveMsg, setSaveMsg] = useState(null)
+  const [form, setForm] = useState({
+    name: rawName,
+    phone,
+    hospital,
+    specialisation,
+    experience,
+    bio,
+  })
+
+  const handleToggleEdit = () => {
+    if (!editing) {
+      setForm({ name: rawName, phone, hospital, specialisation, experience, bio })
+      setSaveMsg(null)
+    }
+    setEditing(!editing)
+  }
+
+  const handleSave = async () => {
+    setSaving(true)
+    setSaveMsg(null)
+    try {
+      const res = await doctorService.updateDoctorProfile(form)
+      if (res.doctor) {
+        setUser(res.doctor, token, 'doctor')
+      } else {
+        setUser({
+          ...user,
+          name: form.name,
+          phone: form.phone,
+          doctor_profile: {
+            ...docProfile,
+            specialisation: form.specialisation,
+            hospital: form.hospital,
+            experience: form.experience,
+            bio: form.bio,
+          }
+        }, token, 'doctor')
+      }
+      setEditing(false)
+      setSaveMsg('Profile updated and synced.')
+      setTimeout(() => setSaveMsg(null), 3000)
+    } catch (err) {
+      setSaveMsg(err.response?.data?.error?.message || 'Failed to update profile.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -75,9 +130,25 @@ export function Profile() {
                 <p className="text-blue-600 dark:text-blue-400 font-medium text-lg">{specialisation}</p>
               </div>
               
-              <Button className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 mb-2 shadow-md hover:-translate-y-0.5 transition-all">
-                Edit Profile
-              </Button>
+              <div className="flex items-center gap-2 mb-2">
+                {saveMsg && (
+                  <span className="text-xs font-semibold text-emerald-600">{saveMsg}</span>
+                )}
+                {editing ? (
+                  <>
+                    <Button variant="outline" onClick={handleToggleEdit} disabled={saving}>
+                      <X className="w-4 h-4 mr-1" /> Cancel
+                    </Button>
+                    <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700 text-white shadow-md">
+                      <Save className="w-4 h-4 mr-1" /> {saving ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                  </>
+                ) : (
+                  <Button onClick={handleToggleEdit} className="bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 shadow-md hover:-translate-y-0.5 transition-all">
+                    Edit Profile
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </GlassCard>
@@ -130,20 +201,47 @@ export function Profile() {
               <h3 className="font-bold text-slate-900 dark:text-white mb-6">Professional Details</h3>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {editing && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+                      <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="bg-white dark:bg-slate-900 font-semibold" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Hospital / Clinic</label>
+                      <Input value={form.hospital} onChange={e => setForm(f => ({ ...f, hospital: e.target.value }))} className="bg-white dark:bg-slate-900 font-semibold" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Phone</label>
+                      <Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} className="bg-white dark:bg-slate-900 font-semibold" />
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Specialization</label>
-                  <Input value={specialisation} readOnly className="bg-slate-50 dark:bg-slate-800 font-semibold" />
+                  <Input
+                    value={editing ? form.specialisation : specialisation}
+                    onChange={e => setForm(f => ({ ...f, specialisation: e.target.value }))}
+                    readOnly={!editing}
+                    className={editing ? 'bg-white dark:bg-slate-900 font-semibold' : 'bg-slate-50 dark:bg-slate-800 font-semibold'}
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Years of Experience</label>
-                  <Input value={experience} readOnly className="bg-slate-50 dark:bg-slate-800 font-semibold" />
+                  <Input
+                    value={editing ? form.experience : experience}
+                    onChange={e => setForm(f => ({ ...f, experience: e.target.value }))}
+                    readOnly={!editing}
+                    className={editing ? 'bg-white dark:bg-slate-900 font-semibold' : 'bg-slate-50 dark:bg-slate-800 font-semibold'}
+                  />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Short Biography</label>
                   <textarea 
-                    value={bio}
-                    className="w-full h-24 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none dark:text-white text-xs leading-relaxed"
-                    readOnly
+                    value={editing ? form.bio : bio}
+                    onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
+                    className={`w-full h-24 px-4 py-3 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none dark:text-white text-xs leading-relaxed ${editing ? 'bg-white dark:bg-slate-900' : 'bg-slate-50 dark:bg-slate-800'}`}
+                    readOnly={!editing}
                   ></textarea>
                 </div>
               </div>

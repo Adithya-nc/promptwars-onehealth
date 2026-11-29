@@ -71,20 +71,20 @@ MOCK_MEDICATIONS_DB = [
     }
 ]
 
-from services.mock_store import get_mock_patient_medications, MOCK_PATIENT_MEDICATIONS
+from services.mock_store import (
+    get_mock_patient_medications, MOCK_PATIENT_MEDICATIONS, MOCK_PATIENT_ID_TO_UID
+)
+
+def _resolve_patient_uid(raw_uid: str) -> str:
+    return MOCK_PATIENT_ID_TO_UID.get(raw_uid, raw_uid)
 
 @bp.route('', methods=['GET'])
 @bp.route('/', methods=['GET'])
 @require_auth()
 def get_medications():
     """Retrieve all medications for current patient with summary stats"""
-    patient_uid = getattr(g, 'user_id', 'mock-patient-uid-001')
+    patient_uid = _resolve_patient_uid(getattr(g, 'user_id', 'mock-patient-uid-001'))
     meds = get_mock_patient_medications(patient_uid)
-    
-    # If initial mock user has no custom meds yet, fallback to MOCK_MEDICATIONS_DB
-    if not meds and patient_uid in ['mock-patient-uid-001', 'mock-uid']:
-        meds = MOCK_MEDICATIONS_DB
-        MOCK_PATIENT_MEDICATIONS[patient_uid] = list(MOCK_MEDICATIONS_DB)
 
     active_meds = [m for m in meds if m.get('status') == 'active']
     taken_today = [m for m in active_meds if m.get('taken_today')]
@@ -107,7 +107,7 @@ def get_medications():
 @require_auth(role='patient')
 def create_medication():
     """Add a new prescription or over-the-counter medication"""
-    patient_uid = getattr(g, 'user_id', 'mock-patient-uid-001')
+    patient_uid = _resolve_patient_uid(getattr(g, 'user_id', 'mock-patient-uid-001'))
     data = request.get_json(silent=True) or {}
     name = (data.get('name') or '').strip()
     dosage = (data.get('dosage') or '').strip()
@@ -118,7 +118,7 @@ def create_medication():
         return jsonify({"success": False, "error": "Dosage is required"}), 400
 
     new_med = {
-        "id": f"med-{int(datetime.now().timestamp() * 1000)}",
+        "id": data.get('id') or f"med-{int(datetime.now().timestamp() * 1000)}",
         "name": name,
         "dosage": dosage,
         "frequency": data.get('frequency', 'once'),
@@ -126,18 +126,17 @@ def create_medication():
         "start_date": data.get('start_date', datetime.now().strftime('%Y-%m-%d')),
         "end_date": data.get('end_date', ''),
         "instructions": data.get('instructions', ''),
-        "status": "active",
-        "remaining_days": 30,
+        "status": data.get('status', 'active'),
+        "remaining_days": data.get('remaining_days', 30),
         "prescribed_by": data.get('prescribed_by', 'Self'),
-        "taken_today": False,
-        "adherence_percent": 100,
-        "missed_doses": 0
+        "taken_today": bool(data.get('taken_today', False)),
+        "adherence_percent": data.get('adherence_percent', 100),
+        "missed_doses": data.get('missed_doses', 0)
     }
 
     if patient_uid not in MOCK_PATIENT_MEDICATIONS:
         MOCK_PATIENT_MEDICATIONS[patient_uid] = []
     MOCK_PATIENT_MEDICATIONS[patient_uid].insert(0, new_med)
-    MOCK_MEDICATIONS_DB.insert(0, new_med)
 
     return jsonify({
         "success": True,
@@ -149,10 +148,9 @@ def create_medication():
 @require_auth()
 def update_medication(med_id):
     """Update medication details or mark dose taken"""
-    patient_uid = getattr(g, 'user_id', 'mock-patient-uid-001')
+    patient_uid = _resolve_patient_uid(getattr(g, 'user_id', 'mock-patient-uid-001'))
     data = request.get_json(silent=True) or {}
-    
-    # Check patient meds
+
     if patient_uid in MOCK_PATIENT_MEDICATIONS:
         for m in MOCK_PATIENT_MEDICATIONS[patient_uid]:
             if m.get('id') == med_id:
@@ -162,29 +160,21 @@ def update_medication(med_id):
                     "message": "Medication updated",
                     "medication": m
                 })
-                
-    for m in MOCK_MEDICATIONS_DB:
-        if m['id'] == med_id:
-            m.update(data)
-            return jsonify({
-                "success": True,
-                "message": "Medication updated",
-                "medication": m
-            })
+
     return jsonify({"success": False, "error": "Medication not found"}), 404
 
 @bp.route('/<med_id>', methods=['DELETE'])
 @require_auth()
 def delete_medication(med_id):
     """Remove a medication from patient schedule"""
-    global MOCK_MEDICATIONS_DB
-    patient_uid = getattr(g, 'user_id', 'mock-patient-uid-001')
-    
+    patient_uid = _resolve_patient_uid(getattr(g, 'user_id', 'mock-patient-uid-001'))
+
     if patient_uid in MOCK_PATIENT_MEDICATIONS:
-        MOCK_PATIENT_MEDICATIONS[patient_uid] = [m for m in MOCK_PATIENT_MEDICATIONS[patient_uid] if m.get('id') != med_id]
-        
-    before_len = len(MOCK_MEDICATIONS_DB)
-    MOCK_MEDICATIONS_DB = [m for m in MOCK_MEDICATIONS_DB if m['id'] != med_id]
-    if len(MOCK_MEDICATIONS_DB) < before_len or True:
-        return jsonify({"success": True, "message": "Medication removed"})
+        before_len = len(MOCK_PATIENT_MEDICATIONS[patient_uid])
+        MOCK_PATIENT_MEDICATIONS[patient_uid] = [
+            m for m in MOCK_PATIENT_MEDICATIONS[patient_uid] if m.get('id') != med_id
+        ]
+        if len(MOCK_PATIENT_MEDICATIONS[patient_uid]) < before_len:
+            return jsonify({"success": True, "message": "Medication removed"})
+
     return jsonify({"success": False, "error": "Medication not found"}), 404

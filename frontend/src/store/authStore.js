@@ -1,6 +1,16 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+function clearSessionCaches() {
+  try {
+    localStorage.removeItem('onehealth-user')
+    localStorage.removeItem('onehealth-records')
+    localStorage.removeItem('onehealth-medications')
+  } catch {
+    // Ignore in non-browser context
+  }
+}
+
 export const useAuthStore = create(
   persist(
     (set, get) => ({
@@ -10,19 +20,28 @@ export const useAuthStore = create(
       isAuthenticated: false,
       isLoading: false,
 
-      setUser: (user, token, role) => set({
-        user,
-        token,
-        role: role || 'patient',
-        isAuthenticated: !!user,
-      }),
+      setUser: (user, token, role) => {
+        const prevUid = get().user?.uid
+        if (prevUid && user?.uid && prevUid !== user.uid) {
+          clearSessionCaches()
+        }
+        set({
+          user,
+          token,
+          role: role || 'patient',
+          isAuthenticated: !!user,
+        })
+      },
 
-      logout: () => set({
-        user: null,
-        token: null,
-        role: 'patient',
-        isAuthenticated: false,
-      }),
+      logout: () => {
+        clearSessionCaches()
+        set({
+          user: null,
+          token: null,
+          role: 'patient',
+          isAuthenticated: false,
+        })
+      },
 
       setLoading: (isLoading) => set({ isLoading }),
     }),

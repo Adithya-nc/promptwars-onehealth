@@ -13,8 +13,11 @@ import { useMedicationStore } from '../../store/medicationStore'
 
 const FREQ_LABELS = {
   once: 'Once daily',
+  once_daily: 'Once daily',
   twice: 'Twice daily',
+  twice_daily: 'Twice daily',
   thrice: 'Thrice daily',
+  thrice_daily: 'Thrice daily',
   weekly: 'Weekly',
   as_needed: 'As needed'
 }
@@ -198,23 +201,23 @@ export default function Medications() {
     fetchMedications()
   }, [fetchMedications])
 
-  const handleMarkTaken = (id) => {
-    markTaken(id)
+  const handleMarkTaken = async (id) => {
+    await markTaken(id)
     toast.success('Dose Recorded', 'Medication marked as taken for today.')
   }
 
-  const handleUndoTaken = (id) => {
-    undoTaken(id)
+  const handleUndoTaken = async (id) => {
+    await undoTaken(id)
     toast.info('Status Updated', 'Marked as pending.')
   }
 
-  const handleDelete = (id) => {
-    removeMedication(id)
+  const handleDelete = async (id) => {
+    await removeMedication(id)
     toast.info('Removed', 'Medication removed from your list.')
   }
 
-  const handleAdd = (med) => {
-    addMedication(med)
+  const handleAdd = async (med) => {
+    await addMedication(med)
     toast.success('Medication Added', `${med.name} has been added to your tracker.`)
   }
 

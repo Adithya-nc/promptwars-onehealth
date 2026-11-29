@@ -264,6 +264,9 @@ MOCK_PATIENT_RECORDS = {
     ]
 }
 
+# Mock Consultations per patient UID
+MOCK_PATIENT_CONSULTATIONS = {}
+
 
 def get_mock_user(uid: str) -> dict | None:
     """Get a mock user by UID."""
@@ -589,3 +592,117 @@ def find_mock_user_by_email_or_name(identifier: str, role: str = None) -> dict |
             or uid.lower() == ident):
             return user
     return None
+
+
+def build_patient_profile_dict(user: dict) -> dict:
+    """Build a flattened patient profile dict consistent across patient endpoints."""
+    profile = user.get('profile', {})
+    return {
+        'uid': user.get('uid', ''),
+        'patient_id': user.get('patient_id', ''),
+        'name': user.get('name', ''),
+        'email': user.get('email', ''),
+        'phone': user.get('phone', ''),
+        'dob': profile.get('dob', ''),
+        'gender': profile.get('gender', ''),
+        'blood_group': profile.get('blood_group', ''),
+        'height_cm': profile.get('height_cm'),
+        'weight_kg': profile.get('weight_kg'),
+        'allergies': profile.get('allergies', []),
+        'chronic_diseases': profile.get('chronic_diseases', []),
+        'emergency_contacts': profile.get('emergency_contacts', []),
+        'lifestyle': profile.get('lifestyle', {}),
+        'medical_notes': profile.get('medical_notes', ''),
+        'surgeries': profile.get('surgeries', ''),
+        'family_history': profile.get('family_history', []),
+    }
+
+
+def update_mock_patient_profile(patient_uid: str, data: dict) -> dict | None:
+    """Update a mock patient's top-level and profile fields in-place."""
+    uid = MOCK_PATIENT_ID_TO_UID.get(patient_uid, patient_uid)
+    user = MOCK_USERS.get(uid)
+    if not user or user.get('role') != 'patient':
+        return None
+
+    for field in ('name', 'phone', 'email'):
+        if field in data and data[field] is not None:
+            user[field] = data[field]
+
+    profile = user.setdefault('profile', {})
+    nested = data.get('profile') if isinstance(data.get('profile'), dict) else {}
+    merged_profile_input = {**data, **nested}
+
+    profile_fields = (
+        'dob', 'gender', 'blood_group', 'height_cm', 'weight_kg',
+        'allergies', 'chronic_diseases', 'emergency_contacts',
+        'lifestyle', 'medical_notes', 'surgeries', 'family_history'
+    )
+    for field in profile_fields:
+        if field in merged_profile_input and merged_profile_input[field] is not None:
+            profile[field] = merged_profile_input[field]
+
+    return build_patient_profile_dict(user)
+
+
+def update_mock_doctor_profile(doctor_uid: str, data: dict) -> dict | None:
+    """Update a mock doctor's profile in-place."""
+    user = MOCK_USERS.get(doctor_uid)
+    if not user or user.get('role') != 'doctor':
+        return None
+
+    for field in ('name', 'phone', 'email'):
+        if field in data and data[field] is not None:
+            user[field] = data[field]
+
+    dp = user.setdefault('doctor_profile', {})
+    nested = data.get('doctor_profile') if isinstance(data.get('doctor_profile'), dict) else {}
+    merged = {**data, **nested}
+
+    if 'specialization' in merged and 'specialisation' not in merged:
+        merged['specialisation'] = merged['specialization']
+
+    for field in ('specialisation', 'hospital', 'registration_number', 'experience', 'bio'):
+        if field in merged and merged[field] is not None:
+            dp[field] = merged[field]
+
+    return user
+
+
+def add_mock_consultation(patient_uid: str, consultation: dict, doctor_name: str = 'Attending Doctor', hospital: str = 'OneHealth Clinic') -> dict:
+    """Persist a consultation, sync its prescriptions, and append a timeline entry."""
+    uid = MOCK_PATIENT_ID_TO_UID.get(patient_uid, patient_uid)
+    if uid not in MOCK_PATIENT_CONSULTATIONS:
+        MOCK_PATIENT_CONSULTATIONS[uid] = []
+    MOCK_PATIENT_CONSULTATIONS[uid].insert(0, consultation)
+
+    for p in consultation.get('prescriptions', []):
+        if isinstance(p, dict) and (p.get('name') or '').strip():
+            add_mock_prescription(uid, p, doctor_name)
+
+    if uid not in MOCK_PATIENT_TIMELINE:
+        MOCK_PATIENT_TIMELINE[uid] = []
+
+    diagnosis = consultation.get('diagnosis') or 'Clinical Consultation'
+    notes = consultation.get('doctor_notes') or ''
+    symptoms = consultation.get('symptoms') or []
+    desc_parts = []
+    if symptoms:
+        desc_parts.append(f"Symptoms: {', '.join(symptoms)}")
+    if notes:
+        desc_parts.append(notes)
+    if not desc_parts:
+        desc_parts.append(f"Severity: {consultation.get('severity', 'moderate')}")
+
+    severity = (consultation.get('severity') or 'moderate').lower()
+    MOCK_PATIENT_TIMELINE[uid].insert(0, {
+        'id': f"tl-{consultation.get('id')}",
+        'type': 'Consultation',
+        'title': diagnosis,
+        'date': consultation.get('timestamp') or datetime.utcnow().isoformat(),
+        'doctor': doctor_name,
+        'hospital': hospital,
+        'description': ' • '.join(desc_parts),
+        'status': 'attention' if severity in ('severe', 'critical') else 'normal',
+    })
+    return consultation

@@ -60,9 +60,9 @@ export function ReportReviewModule({ patientId }) {
       const res = await doctorService.getPatientRecords(patientId)
       const serverRecords = res?.records || []
       
-      // Also check local records store for any freshly uploaded patient reports
+      // Also check local records store for any freshly uploaded reports for this patient
       const localStoreRecords = useRecordsStore.getState().records || []
-      const relevantLocal = localStoreRecords.filter(r => !r.patient_id || r.patient_id === patientId || patientId === 'OH-P-AAAB2C3')
+      const relevantLocal = localStoreRecords.filter(r => r.patient_id && r.patient_id === patientId)
 
       // Merge and deduplicate
       const combined = [...serverRecords]
@@ -90,8 +90,8 @@ export function ReportReviewModule({ patientId }) {
         setReports(formatted)
         setSelectedReportId(formatted[0].id)
       } else {
-        setReports(FALLBACK_REPORTS)
-        setSelectedReportId(FALLBACK_REPORTS[0].id)
+        setReports([])
+        setSelectedReportId(null)
       }
     } catch (err) {
       console.warn('Could not load patient records for doctor view:', err)

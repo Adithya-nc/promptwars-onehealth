@@ -104,10 +104,9 @@ export const useRecordsStore = create(
 
           const serverRecords = recRes.status === 'fulfilled' && recRes.value.data?.records ? recRes.value.data.records : []
           const timelineEntries = tlRes.status === 'fulfilled' && tlRes.value.data?.entries ? tlRes.value.data.entries : []
-          
-          const currentLocal = get().records || []
-          
-          // Combine all unique records (server records first, then timeline, then local)
+          const backendSucceeded = recRes.status === 'fulfilled' || tlRes.status === 'fulfilled'
+
+          // Combine unique records (server records first, then timeline)
           const map = new Map()
           serverRecords.forEach(r => map.set(r.id || `${r.title}-${r.date}`, r))
           timelineEntries.forEach(t => {
@@ -123,16 +122,20 @@ export const useRecordsStore = create(
               })
             }
           })
-          currentLocal.forEach(r => {
-            const id = r.id || `${r.title}-${r.date}`
-            if (!map.has(id)) {
-              map.set(id, r)
-            }
-          })
+
+          if (!backendSucceeded) {
+            const currentLocal = get().records || []
+            currentLocal.forEach(r => {
+              const id = r.id || `${r.title}-${r.date}`
+              if (!map.has(id)) {
+                map.set(id, r)
+              }
+            })
+          }
 
           const merged = Array.from(map.values())
           set({
-            records: merged.length > 0 ? merged : MOCK_RECORDS,
+            records: backendSucceeded ? merged : (merged.length > 0 ? merged : MOCK_RECORDS),
             isLoading: false
           })
         } catch (error) {

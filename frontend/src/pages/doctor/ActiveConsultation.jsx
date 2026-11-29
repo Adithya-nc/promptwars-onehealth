@@ -200,7 +200,7 @@ export function ActiveConsultation() {
               <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Pill className="w-5 h-5 text-emerald-500" /> Prescription Builder
               </h3>
-              <Button size="sm" variant="outline" onClick={() => store.addPrescription({ name: '', dosage: '', freq: '', duration: '' })}>
+              <Button size="sm" variant="outline" onClick={() => store.addPrescription({ name: '', dosage: '1 tablet', frequency: 'twice_daily', instructions: '' })}>
                 <Plus className="w-4 h-4 mr-1" /> Add Med
               </Button>
             </div>
@@ -224,15 +224,30 @@ export function ActiveConsultation() {
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 flex-1 w-full">
                         <div className="sm:col-span-2">
                           <label className="block text-xs font-medium text-slate-500 mb-1">Medicine Name</label>
-                          <Input placeholder="e.g. Amoxicillin" defaultValue={med.name} className="h-9 text-sm bg-white dark:bg-slate-900" />
+                          <Input
+                            placeholder="e.g. Amoxicillin"
+                            value={med.name || ''}
+                            onChange={(e) => store.updatePrescription(idx, 'name', e.target.value)}
+                            className="h-9 text-sm bg-white dark:bg-slate-900"
+                          />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-500 mb-1">Dosage</label>
-                          <Input placeholder="500mg" defaultValue={med.dosage} className="h-9 text-sm bg-white dark:bg-slate-900" />
+                          <Input
+                            placeholder="500mg"
+                            value={med.dosage || ''}
+                            onChange={(e) => store.updatePrescription(idx, 'dosage', e.target.value)}
+                            className="h-9 text-sm bg-white dark:bg-slate-900"
+                          />
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-500 mb-1">Frequency</label>
-                          <Input placeholder="1-0-1" defaultValue={med.freq} className="h-9 text-sm bg-white dark:bg-slate-900" />
+                          <Input
+                            placeholder="twice_daily"
+                            value={med.frequency ?? med.freq ?? ''}
+                            onChange={(e) => store.updatePrescription(idx, 'frequency', e.target.value)}
+                            className="h-9 text-sm bg-white dark:bg-slate-900"
+                          />
                         </div>
                       </div>
                       <Button variant="ghost" size="icon" className="h-9 w-9 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 shrink-0" onClick={() => store.removePrescription(idx)}>

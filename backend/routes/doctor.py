@@ -15,6 +15,7 @@ from services.mock_store import (
     search_mock_doctors, get_mock_patient_medications,
     get_mock_patient_timeline, get_mock_patient_records,
     register_mock_doctor, add_mock_prescription,
+    add_mock_consultation, update_mock_doctor_profile,
     find_mock_user_by_email_or_name
 )
 from datetime import datetime
@@ -175,9 +176,11 @@ def list_patients():
             summary = _safe_patient_summary(user, consent)
             patients.append(summary)
 
-        # 2. Also make any newly registered mock patients accessible
+        # 2. Also make any newly registered mock patients accessible (unless explicitly revoked)
         for uid, user in MOCK_USERS.items():
-            if user.get('role') == 'patient' and uid not in consented_uids:
+            if (user.get('role') == 'patient'
+                    and uid not in consented_uids
+                    and not ConsentService.mock_has_any_consent_record(doctor_uid, uid)):
                 c = ConsentService.mock_grant_consent(doctor_uid, uid, user.get('patient_id', ''))
                 summary = _safe_patient_summary(user, c)
                 patients.append(summary)
@@ -243,6 +246,8 @@ def search_patient():
         patient_uid = patient.get('uid')
         consent = ConsentService._mock_find_active(doctor_uid, patient_uid)
         if not consent:
+            if ConsentService.mock_has_any_consent_record(doctor_uid, patient_uid):
+                return _error('CONSENT_REQUIRED', 'This patient has not granted you access to their health passport.', 403)
             consent = ConsentService.mock_grant_consent(doctor_uid, patient_uid, patient.get('patient_id', ''))
 
         profile = patient.get('profile', {})
@@ -325,7 +330,9 @@ def get_patient_passport(patient_id):
         patient_uid = patient.get('uid')
         try:
             consent = ConsentService.mock_verify_access(doctor_uid, patient_uid)
-        except ConsentError:
+        except ConsentError as e:
+            if ConsentService.mock_has_any_consent_record(doctor_uid, patient_uid):
+                return _error(e.code, e.message, e.status)
             consent = ConsentService.mock_grant_consent(doctor_uid, patient_uid, patient.get('patient_id', ''))
 
         # Audit log
@@ -438,7 +445,9 @@ def get_patient_records(patient_id):
         patient_uid = patient.get('uid')
         try:
             ConsentService.mock_verify_access(doctor_uid, patient_uid)
-        except ConsentError:
+        except ConsentError as e:
+            if ConsentService.mock_has_any_consent_record(doctor_uid, patient_uid):
+                return _error(e.code, e.message, e.status)
             ConsentService.mock_grant_consent(doctor_uid, patient_uid, patient.get('patient_id', ''))
         records = get_mock_patient_records(patient_uid)
         return jsonify({'success': True, 'records': records})
@@ -650,11 +659,11 @@ def save_consultation():
             'follow_up_days': data.get('follow_up_days', 7),
             'ai_summary': data.get('ai_summary', {}),
         }
-        # Sync prescribed medications to patient medications list
+        # Persist consultation, sync prescribed medications, and append to timeline
         doc_user = get_mock_user(doctor_uid) or {}
         doctor_name = doc_user.get('name', 'Attending Doctor')
-        for p in data.get('prescriptions', []):
-            add_mock_prescription(patient_uid, p, doctor_name)
+        hospital = doc_user.get('doctor_profile', {}).get('hospital', 'OneHealth Clinic')
+        add_mock_consultation(patient_uid, consultation, doctor_name, hospital)
 
         AuditLogService.log_mock(
             action='consultation_saved',
@@ -699,6 +708,38 @@ def save_consultation():
                         'consultation': consultation | {'id': ref[1].id}}), 201
     except ConsentError as e:
         return _error(e.code, e.message, e.status)
+    except Exception as e:
+        return _error('SERVER_ERROR', str(e), 500)
+
+
+# ── PUT / PATCH /api/doctor/profile — Update Doctor Profile ──────────────────
+@bp.route('/profile', methods=['PUT', 'PATCH'])
+@require_auth(role='doctor')
+def update_doctor_profile():
+    """Update the authenticated doctor's profile."""
+    try:
+        doctor_uid = _get_doctor_uid_from_g()
+    except ConsentError as e:
+        return _error(e.code, e.message, e.status)
+
+    data = request.get_json(silent=True) or {}
+
+    if _is_mock():
+        updated = update_mock_doctor_profile(doctor_uid, data)
+        if not updated:
+            return _error('NOT_FOUND', 'Doctor not found.', 404)
+        return jsonify({
+            'success': True,
+            'message': 'Doctor profile updated successfully.',
+            'doctor': updated
+        })
+
+    try:
+        from firebase_admin import firestore as admin_firestore
+        db = admin_firestore.client()
+        safe_fields = {k: v for k, v in data.items() if k not in ('uid', 'role', 'email')}
+        db.collection('users').document(doctor_uid).set(safe_fields, merge=True)
+        return jsonify({'success': True, 'message': 'Doctor profile updated successfully.'})
     except Exception as e:
         return _error('SERVER_ERROR', str(e), 500)
 

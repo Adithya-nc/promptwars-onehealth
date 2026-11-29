@@ -55,6 +55,14 @@ class ConsentService:
         return None
 
     @classmethod
+    def mock_has_any_consent_record(cls, doctor_uid: str, patient_uid: str) -> bool:
+        """Return True if any consent record (active or revoked) exists for this pair."""
+        return any(
+            c.get('doctor_uid') == doctor_uid and c.get('patient_uid') == patient_uid
+            for c in cls._mock_consents
+        )
+
+    @classmethod
     def mock_grant_consent(cls, doctor_uid: str, patient_uid: str,
                            patient_id: str, requested_by: str = 'patient') -> dict:
         """Grant or reactivate consent in mock mode."""

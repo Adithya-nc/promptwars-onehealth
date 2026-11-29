@@ -118,6 +118,15 @@ const doctorService = {
     const res = await api.post('/doctor/prescribe', prescriptionData)
     return res.data
   },
+
+  /**
+   * Update the authenticated doctor's profile.
+   * @param {Object} profileData
+   */
+  async updateDoctorProfile(profileData) {
+    const res = await api.put('/doctor/profile', profileData)
+    return res.data
+  },
 }
 
 export { doctorService }

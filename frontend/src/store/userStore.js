@@ -28,9 +28,20 @@ export const useUserStore = create(
 
       setProfile: (profile) => set({ profile }),
       setHealthMetrics: (metrics) => set({ healthMetrics: metrics }),
-      updateProfile: (partial) => set((s) => ({
-        profile: { ...s.profile, ...partial }
-      })),
+      updateProfile: async (partial) => {
+        set((s) => ({
+          profile: { ...s.profile, ...partial }
+        }))
+        try {
+          const res = await api.put('/patients/profile', partial)
+          if (res.data?.profile) {
+            set({ profile: res.data.profile })
+          }
+        } catch (err) {
+          console.warn('Failed to sync profile update to backend:', err)
+        }
+      },
+      resetProfile: () => set({ profile: null, healthMetrics: null }),
       setProfileLoading: (v) => set({ isProfileLoading: v }),
     }),
     { name: 'onehealth-user', partialize: (s) => ({ profile: s.profile }) }

@@ -81,10 +81,10 @@ export const useMedicationStore = create(
         set({ isLoading: true })
         try {
           const response = await api.get('/medications')
-          if (response.data.medications && response.data.medications.length > 0) {
+          if (Array.isArray(response.data?.medications)) {
             set({ medications: response.data.medications, isLoading: false, lastSynced: new Date().toISOString() })
           } else {
-            set({ medications: MOCK_MEDICATIONS, isLoading: false })
+            set({ isLoading: false })
           }
         } catch {
           // Silently fall back to persisted / mock data
@@ -93,36 +93,83 @@ export const useMedicationStore = create(
       },
 
       // Mark a medication as taken today
-      markTaken: (id) => set((s) => ({
-        medications: s.medications.map(m =>
-          m.id === id ? { ...m, taken_today: true } : m
-        )
-      })),
+      markTaken: async (id) => {
+        set((s) => ({
+          medications: s.medications.map(m =>
+            m.id === id ? { ...m, taken_today: true } : m
+          )
+        }))
+        try {
+          await api.patch(`/medications/${id}`, { taken_today: true })
+        } catch (err) {
+          console.warn('Failed to sync markTaken to backend:', err)
+        }
+      },
 
       // Undo mark-as-taken
-      undoTaken: (id) => set((s) => ({
-        medications: s.medications.map(m =>
-          m.id === id ? { ...m, taken_today: false } : m
-        )
-      })),
+      undoTaken: async (id) => {
+        set((s) => ({
+          medications: s.medications.map(m =>
+            m.id === id ? { ...m, taken_today: false } : m
+          )
+        }))
+        try {
+          await api.patch(`/medications/${id}`, { taken_today: false })
+        } catch (err) {
+          console.warn('Failed to sync undoTaken to backend:', err)
+        }
+      },
 
       // Add new medication
-      addMedication: (med) => set((s) => ({
-        medications: [
-          { ...med, id: `med-${Date.now()}`, taken_today: false, adherence_percent: 100, missed_doses: 0 },
-          ...s.medications,
-        ]
-      })),
+      addMedication: async (med) => {
+        const tempId = med.id || `med-${Date.now()}`
+        const optimisticMed = {
+          ...med,
+          id: tempId,
+          taken_today: false,
+          adherence_percent: 100,
+          missed_doses: 0,
+        }
+        set((s) => ({
+          medications: [optimisticMed, ...s.medications]
+        }))
+        try {
+          const res = await api.post('/medications/', optimisticMed)
+          if (res.data?.medication) {
+            set((s) => ({
+              medications: s.medications.map(m => m.id === tempId ? res.data.medication : m)
+            }))
+          }
+        } catch (err) {
+          console.warn('Failed to sync new medication to backend:', err)
+        }
+      },
 
       // Update medication
-      updateMedication: (id, updates) => set((s) => ({
-        medications: s.medications.map(m => m.id === id ? { ...m, ...updates } : m)
-      })),
+      updateMedication: async (id, updates) => {
+        set((s) => ({
+          medications: s.medications.map(m => m.id === id ? { ...m, ...updates } : m)
+        }))
+        try {
+          await api.patch(`/medications/${id}`, updates)
+        } catch (err) {
+          console.warn('Failed to sync medication update to backend:', err)
+        }
+      },
 
       // Delete medication
-      removeMedication: (id) => set((s) => ({
-        medications: s.medications.filter(m => m.id !== id)
-      })),
+      removeMedication: async (id) => {
+        set((s) => ({
+          medications: s.medications.filter(m => m.id !== id)
+        }))
+        try {
+          await api.delete(`/medications/${id}`)
+        } catch (err) {
+          console.warn('Failed to sync medication deletion to backend:', err)
+        }
+      },
+
+      resetMedications: () => set({ medications: [], lastSynced: null }),
 
       // Computed: today's active medications
       getTodaysMedications: () => {

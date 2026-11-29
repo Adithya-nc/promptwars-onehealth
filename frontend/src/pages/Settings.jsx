@@ -104,10 +104,13 @@ function AccountSection() {
 
   const handleSave = async () => {
     setSaving(true)
-    await new Promise(r => setTimeout(r, 800))
-    updateProfile(form)
+    await updateProfile(form)
+    const authState = useAuthStore.getState()
+    if (authState.user) {
+      authState.setUser({ ...authState.user, name: form.name, email: form.email, phone: form.phone }, authState.token, authState.role)
+    }
     setSaving(false)
-    toast.success('Profile Updated', 'Your account details have been saved.')
+    toast.success('Profile Updated', 'Your account details have been saved and synced.')
   }
 
   return (
@@ -356,43 +359,89 @@ function PrivacySection() {
 // ─── Section: Emergency Data ─────────────────────────────────────────────────
 function EmergencyDataSection() {
   const profile = useUserStore(s => s.profile)
+  const updateProfile = useUserStore(s => s.updateProfile)
   const p = profile?.profile || profile
   const toast = useToast()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState({
+    blood_group: p?.blood_group || '',
+    allergies: (p?.allergies || []).join(', '),
+    chronic_diseases: (p?.chronic_diseases || []).join(', '),
+  })
+
+  const handleSaveEmergency = async () => {
+    setSaving(true)
+    const splitClean = (str) => str.split(',').map(s => s.trim()).filter(Boolean)
+    await updateProfile({
+      blood_group: form.blood_group.trim(),
+      allergies: splitClean(form.allergies),
+      chronic_diseases: splitClean(form.chronic_diseases),
+    })
+    setSaving(false)
+    setEditing(false)
+    toast.success('Emergency Data Updated', 'Your emergency profile has been synced.')
+  }
 
   return (
     <SettingsSection title="Emergency Data" description="This information appears on your Emergency Card for first responders.">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
-          <div>
-            <p className="text-xs text-[var(--color-text-muted)] font-medium">Blood Group</p>
-            <p className="text-sm font-bold text-[var(--color-text-primary)]">{p?.blood_group || 'Not set'}</p>
+      {editing ? (
+        <div className="space-y-4">
+          <Input id="em-blood" label="Blood Group" placeholder="e.g., O+" value={form.blood_group}
+            onChange={e => setForm(f => ({ ...f, blood_group: e.target.value }))} />
+          <Input id="em-allergies" label="Allergies (comma-separated)" placeholder="e.g., Penicillin, Dust Mites" value={form.allergies}
+            onChange={e => setForm(f => ({ ...f, allergies: e.target.value }))} />
+          <Input id="em-conditions" label="Chronic Conditions (comma-separated)" placeholder="e.g., Mild Asthma, Hypertension" value={form.chronic_diseases}
+            onChange={e => setForm(f => ({ ...f, chronic_diseases: e.target.value }))} />
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+            <Button onClick={handleSaveEmergency} isLoading={saving} leftIcon={<Check size={14} />}>Save Emergency Data</Button>
           </div>
         </div>
-        <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
-          <div>
-            <p className="text-xs text-[var(--color-text-muted)] font-medium">Allergies</p>
-            <p className="text-sm font-bold text-[var(--color-text-primary)]">
-              {p?.allergies?.join(', ') || 'None recorded'}
-            </p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)] font-medium">Blood Group</p>
+                <p className="text-sm font-bold text-[var(--color-text-primary)]">{p?.blood_group || 'Not set'}</p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)] font-medium">Allergies</p>
+                <p className="text-sm font-bold text-[var(--color-text-primary)]">
+                  {p?.allergies?.join(', ') || 'None recorded'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)] font-medium">Chronic Conditions</p>
+                <p className="text-sm font-bold text-[var(--color-text-primary)]">
+                  {p?.chronic_diseases?.join(', ') || 'None recorded'}
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
-          <div>
-            <p className="text-xs text-[var(--color-text-muted)] font-medium">Chronic Conditions</p>
-            <p className="text-sm font-bold text-[var(--color-text-primary)]">
-              {p?.chronic_diseases?.join(', ') || 'None recorded'}
-            </p>
+          <div className="flex gap-2">
+            <Button onClick={() => navigate('/emergency')} variant="outline" leftIcon={<Heart size={14} />}>
+              View Emergency Card
+            </Button>
+            <Button onClick={() => {
+              setForm({
+                blood_group: p?.blood_group || '',
+                allergies: (p?.allergies || []).join(', '),
+                chronic_diseases: (p?.chronic_diseases || []).join(', '),
+              })
+              setEditing(true)
+            }} leftIcon={<Check size={14} />}>
+              Update Data
+            </Button>
           </div>
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <Button onClick={() => toast.success('Opening Emergency Card', 'Redirecting...')} variant="outline" leftIcon={<Heart size={14} />}>
-          View Emergency Card
-        </Button>
-        <Button onClick={() => toast.info('Edit', 'Emergency data can be edited via your profile.')} leftIcon={<Check size={14} />}>
-          Update Data
-        </Button>
-      </div>
+        </>
+      )}
     </SettingsSection>
   )
 }

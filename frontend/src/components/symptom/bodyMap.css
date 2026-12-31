@@ -22,51 +22,114 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  color: #28557d;
-  background: radial-gradient(ellipse at 49% 43%, #fff 0, #edf8ff 54%, #d9ebfa 100%);
+  color: #c4e1ff;
+  padding: 14px 0 54px;
+  background: radial-gradient(ellipse at 49% 45%, #215079 0, #122e50 51%, #081a32 95%);
 }
 .body-stage::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(#468ccb16 1px,transparent 1px),
-                    linear-gradient(90deg,#468ccb16 1px,transparent 1px);
+  background-image: linear-gradient(#78cfff19 1px,transparent 1px),
+                    linear-gradient(90deg,#78cfff19 1px,transparent 1px);
   background-size: 32px 32px;
   background-position: center;
   mask-image: radial-gradient(ellipse, transparent 6%, black 95%);
 }
+.body-viewport {
+  position: relative;
+  width: min(100%, 390px);
+  display: grid;
+  place-items: center;
+}
 .body-stage canvas {
-  width: min(100%, 358px);
+  width: 100%;
   height: auto;
   aspect-ratio: 11/15;
-  margin: 8px 0 26px;
   user-select: none;
 }
 .body-platform {
   position: absolute;
-  width: min(72%, 245px);
+  width: 73%;
   height: 9%;
-  bottom: 26px;
+  bottom: 0;
   border-radius: 50%;
-  border: 1px solid #579cce52;
-  background: radial-gradient(ellipse, #28609947 0, #458dcc14 45%, transparent 70%);
+  border: 1px solid #6cc9ff73;
+  background: radial-gradient(ellipse, #040e23c9 0, #317bae52 47%, transparent 72%);
+  box-shadow: 0 6px 22px #44bbff18, inset 0 -3px 6px #44bbff24;
 }
 .body-platform::before {
   content: "";
   position: absolute;
   inset: 15%;
-  border: 1px solid #589ed84a;
+  border: 1px solid #589ed88a;
   border-radius: 50%;
 }
-.body-sides {
+.body-leader, .body-leader svg {
   position: absolute;
-  inset: 43% 6% auto;
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  font-weight: 700;
-  opacity: .65;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #ffc29e;
   pointer-events: none;
+}
+.body-leader span, .body-leader button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ff652b;
+  color: white;
+  border: 2px solid #ffebdf;
+  box-shadow: 0 0 12px #ff6b3277;
+}
+.body-leader span { width: 10px; height: 10px; }
+.body-leader button {
+  pointer-events: auto;
+  width: 29px;
+  height: 29px;
+  background: #b5380a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.body-leader button::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+.body-leader button:hover, .body-leader button:focus-visible {
+  background: #d34510;
+  box-shadow: 0 0 0 5px #ffb99a40;
+}
+.body-hint, .body-tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.body-hint { left: 5%; bottom: 23px; gap: 6px; }
+.body-tools {
+  right: 4%;
+  bottom: 12px;
+  color: white;
+  background: #092343;
+  border: 1px solid #5aa5ce70;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.body-tools button { padding: 11px; border-radius: 11px; }
+.body-tools button:disabled { opacity: .36; }
+.body-tools button:enabled:hover { background: #3375b2; }
+.body-tools span { min-width: 40px; text-align: center; }
+.body-index {
+  color: #ad360a;
+  background: #ffe4d7;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
 }
 .body-area {
   display: inline-flex;
@@ -102,17 +165,12 @@
   color: white;
   box-shadow: 0 3px 9px #2263e02b;
 }
-.dark .body-stage {
-  color: #b6dafb;
-  background: radial-gradient(ellipse at 49% 43%, #21425c 0, #132942 57%, #0c1d34 100%);
-}
-
 .body-stage[data-focused=true] canvas {
   mask-image: linear-gradient(transparent, black 7%, black 92%, transparent),
               linear-gradient(90deg, transparent, black 8%, black 92%, transparent);
   mask-composite: intersect;
 }
 @media (max-width: 719px), (min-width: 768px) and (max-width: 899px) {
-  .body-stage canvas { width: min(100%, 265px, 32svh); }
+  .body-viewport { width: min(100%, 295px, 35svh); }
   .body-area { padding: 8px; gap: 6px; }
 }

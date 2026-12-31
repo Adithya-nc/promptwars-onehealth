@@ -9,7 +9,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter, map_coordinates
 from skimage.measure import marching_cubes
 
-step = .32
+step = .26
 origin = np.array([-51, -2, -19])
 axes = [np.arange(a, b, step, dtype=np.float32) for a, b in zip(origin, [51, 183, 26])]
 field = np.full(tuple(map(len, axes)), 20, dtype=np.float32)
@@ -56,9 +56,20 @@ def torso(d, x, y, z, cx, cz):
               - .42*bump(a-7, y-128-.12*a, 7, 1.3)
               - .5*bump(x, y-117, .85, 11)
               - .3*bump(a-7, y-114, 1.1, 10))
-    for level in [124, 117, 110]:
-        relief += .52*bump(a-3.8, y-level, 3.6, 3.1)
+    # Neck tendons, obliques and the arc of the lower ribs.
+    relief += (.56*bump(a-2.8-.27*(y-149), y-151, .96, 6)
+               - .44*bump(x, y-144, 1.6, 2.1)
+               + .58*bump(a-10-.23*(y-114), y-114, 2.8, 9)
+               + .55*bump(a-11, y-121+.6*(a-10), 4, 1.8)
+               - .37*bump(a-6, y-100-.61*a, 5, 1.2)
+               - .5*bump(x, y-105, .72, 1))
+    for level in [124, 117.5, 111]:
+        relief += .88*bump(a-3.6, y-level+.16*a, 3.55, 3.1)
     back = 1.2*bump(a-9, y-135, 6, 9) - .82*bump(x, y-128, 1.8, 20)
+    back += (.78*bump(a-3.1, y-119, 2.6, 18)
+             + .76*bump(a-11, y-136-.52*(a-10), 5.5, 2)
+             - .53*bump(a-8+.34*(y-132), y-131, 1.3, 6.8)
+             + .63*bump(a-4+.48*(y-146), y-145, 2.6, 7))
     return d - relief*front - back*np.clip((cz-z)/6, 0, 1)
 
 
@@ -82,6 +93,15 @@ def face(d, x, y, z, cx, cz):
               + .45*bump(x, y-161.45, 2.2, .57)
               + .33*bump(x, y-160.55, 1.7, .43)
               - .3*bump(x, y-161, 2, .27))
+    eye = y-166.8-.08*(a-3.3)
+    relief += (.7*bump(a-3.22, eye, 1.62, .76)
+               - .42*bump(a-3.2, eye+.18-.16*(a-3.2)**2, 1.46, .24)
+               + .26*bump(a-3.1, eye-.82, 1.54, .48)
+               - .52*bump(a-.86, y-163.1, .39, .26)
+               - .34*bump(x, y-162.3, .35, .55)
+               - .28*bump(a-2.05, y-161.06, .46, .37)
+               + .48*bump(x, y-158.6, 2, .8)
+               - .38*bump(a-4, y-162, 1.7, 1.6))
     return d - relief*np.clip((z-3)/4, 0, 1)
 
 
@@ -98,8 +118,17 @@ sculpt([(163.3,7,0,0,0), (165,7.4,0,1,1.4), (168,7.6,0,1.1,1.6),
 def limb(d, x, y, z, cx, cz):
     # Patella, tibia and quadriceps.
     offset = x-cx
+    rear = (.6*bump(offset-2, y-37, 2.4, 6)
+            + .84*bump(offset+2, y-33, 2.6, 7)
+            - .6*bump(offset, y-49, 3, 1.65)
+            - .4*bump(offset, y-66, 1.55, 9)
+            + .49*bump(offset, y-18, 1.18, 8))
+    d -= rear*np.clip((cz-z)/5, 0, 1)
     return d - np.clip((z-cz)/4, 0, 1) * (
-        .85*bump(offset, y-50, 3.1, 3.1) + .46*bump(offset, y-31, 1.2, 14)
+        .74*bump(offset, y-70, 2.8, 11) - .51*bump(offset-2.6, y-60, 1.2, 6)
+        - .33*bump(offset+1, y-54, 2.4, 1.1)
+        + .63*bump(offset-2, y-34, 1.6, 10)
+        + .85*bump(offset, y-50, 3.1, 3.1) + .46*bump(offset, y-31, 1.2, 14)
         + .97*bump(offset+3, y-59, 3, 6) + .9*bump(offset-2, y-73, 4, 11))
 
 
@@ -116,13 +145,27 @@ sculpt([
     (12,12,-1,0,0)
 ], .9, True)
 
+def arm(d, x, y, z, cx, cz):
+    a = x-cx
+    front = (1.12*bump(a, y-129, 3.45, 6.1)
+             - .43*bump(a, y-119, 2.8, 1.15)
+             + .62*bump(a+1.9, y-113, 1.48, 6)
+             + .55*bump(a-1.6, y-110, 1.6, 7.5)
+             - .42*bump(a+.16*(y-110), y-109, .8, 7)
+             + .47*bump(a, y-140, 4, 3.5))
+    rear = (.88*bump(a, y-131, 3.6, 6.4)
+            + .71*bump(a, y-119, 1.8, 2.2)
+            + .4*bump(a, y-110, 2, 6))
+    return d - front*np.clip((z-cz)/4, 0, 1) - rear*np.clip((cz-z)/4, 0, 1)
+
+
 sculpt([
     (93,37,4,0,0), (96,36,3,2.65,2.4), (101,34.5,2,3,2.9),
     (111,30.6,.5,4.4,4.55), (116,28.5,-.8,4.4,4.6), (119,27.4,-1,4,4.15),
     (124,25.7,-.65,4.65,5.7), (130,23.8,0,5.25,6.35), (135,22.1,-.3,5.35,6.3),
     (140,20.7,-.7,6.3,7.45), (143,19.5,-.9,6,7.1), (146,18,-1.2,4.3,5),
     (147.8,16,-1.3,0,0)
-], 3.2, True)
+], 3.2, True, arm)
 sculpt([(86,39,5,0,0), (88,38.6,4.7,3.85,1.7), (91,37.9,4.4,4,2.15),
         (96,36,3,2.7,2.15), (98,36,3,0,0)], 1.1, True)
 for i, length in enumerate([8.6, 9.4, 8.6, 6.8]):
@@ -133,9 +176,9 @@ for i, length in enumerate([8.6, 9.4, 8.6, 6.8]):
 sculpt([(84,32.7,7,0,0), (85.3,32.8,6.9,.97,1), (89,33.7,6,1.35,1.4),
         (92,35.8,5,1.6,1.65), (94,36,4,0,0)], .95, True)
 
-field = gaussian_filter(field, .85)
+field = gaussian_filter(field, .8)
 points, faces, _, _ = marching_cubes(field, 0)
-points, faces = fast_simplification.simplify(points, faces, target_count=28500)
+points, faces = fast_simplification.simplify(points, faces, target_count=45500)
 gradient = np.stack([map_coordinates(np.gradient(field, axis=i), points.T, order=1)
                      for i in range(3)], axis=1)
 normals = gradient / np.linalg.norm(gradient, axis=1, keepdims=True)

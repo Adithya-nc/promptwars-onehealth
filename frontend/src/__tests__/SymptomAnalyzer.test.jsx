@@ -72,7 +72,7 @@ describe('Symptom checker', () => {
     expect(slider.closest('section').querySelector('canvas')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Back'))
     expect(slider.value).toBe('180')
-    const knee = screen.getByText('left knee')
+    const knee = screen.getByText('left knee').closest('button')
     fireEvent.click(knee)
     expect(knee).toHaveAttribute('aria-pressed', 'true')
     expect(slider.value).toBe('0')

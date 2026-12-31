@@ -28,7 +28,7 @@ export function areaView(label) {
   const [x, y, z, width, height, depth, span] = areas[name]
   const side = words[0] === 'left' ? 1 : words[0] === 'right' ? -1 : 0
   return {
-    name, x: side * x, y, z, bilateral: !side && x > 0,
+    name, x: side * x, y, z, offset: x, bilateral: !side && x > 0,
     span: !side && x ? Math.max(span, 3 * x + 28) : span,
     angle: name === 'back' || name === 'calf' ? 180 : 0,
     distance(px, py, pz) {
@@ -69,23 +69,54 @@ export function createRenderer(canvas, { vertices, indices }, labels) {
   const depth = new Float32Array(width * height)
   const projected = new Float32Array(vertices.length)
   const targets = labels.map(areaView)
+  const nearest = new Uint16Array(vertices.length / 6)
   const weights = new Float32Array(vertices.length / 6)
   for (let i = 0; i < vertices.length; i += 6) {
     let d = Infinity
-    for (const target of targets) {
-      d = Math.min(d, target.distance(vertices[i], vertices[i+1], vertices[i+2]))
+    for (let j = 0; j < targets.length; j++) {
+      const distance = targets[j].distance(vertices[i], vertices[i+1], vertices[i+2])
+      if (distance < d) {
+        d = distance
+        nearest[i/6] = j
+      }
     }
-    const t = Math.max(0, Math.min(1, (1.42 - d) / .86))
-    weights[i/6] = t*t*(3 - 2*t)
+    weights[i/6] = Math.min(4, Math.sqrt(d))
   }
 
-  function draw(degrees, focus) {
+  // Unproject the visible surface only. A highlight behind an arm, for
+  // example, must not be selectable through that arm.
+  let view
+  function pick(col, row) {
+    if (!view || col < 0 || row < 0 || col >= width || row >= height) return null
+    col = Math.floor(col)
+    row = Math.floor(row)
+    const depthHere = depth[row*width + col]
+    if (!Number.isFinite(depthHere)) return null
+    const { scale, axis, center, cos, sin } = view
+    const horizontal = (col - width/2) / scale + axis
+    const x = horizontal*cos - depthHere*sin
+    const z = horizontal*sin + depthHere*cos
+    const y = center - (row - height/2)/scale
+    let closest = 1.15
+    let answer = null
+    targets.forEach((area, i) => {
+      const distance = area.distance(x, y, z)
+      if (distance < closest) {
+        closest = distance
+        answer = labels[i]
+      }
+    })
+    return answer
+  }
+
+  function draw(degrees, focus, { zoom = 1, panX = 0, panY = 0 } = {}) {
     const radians = degrees * Math.PI / 180
     const cos = Math.cos(radians)
     const sin = Math.sin(radians)
-    const scale = height / (focus?.span ?? 198)
-    const axis = (focus?.x ?? 0)*cos + (focus?.z ?? 0)*sin
-    const center = focus ? Math.max(focus.span*.39, Math.min(180-focus.span*.39, focus.y)) : 90
+    const scale = height * zoom / (focus?.span ?? 198)
+    const axis = (focus?.x ?? 0)*cos + (focus?.z ?? 0)*sin - panX*width/scale
+    const center = panY*height/scale + (focus ? Math.max(focus.span*.39, Math.min(180-focus.span*.39, focus.y)) : 90)
+    view = { axis, center, scale, cos, sin }
     for (let i = 0; i < vertices.length; i += 6) {
       const x = vertices[i], y = vertices[i+1], z = vertices[i+2]
       projected[i] = width/2 + (x*cos + z*sin - axis) * scale
@@ -95,14 +126,13 @@ export function createRenderer(canvas, { vertices, indices }, labels) {
       const nx = vertices[i+3]*cos + vertices[i+5]*sin
       const ny = vertices[i+4]
       const nz = Math.max(0, vertices[i+5]*cos - vertices[i+3]*sin)
-      const light = Math.max(0, -.49*nx + .68*ny + .54*nz)
-      const rim = (1-nz)**3
-      const specular = Math.max(0, -.29*nx + .36*ny + .88*nz)**22
-      const shine = 63*specular + 68*rim
-      const heat = weights[i/6]
-      projected[i+3] = (47 + 110*light)*(1-heat) + heat*(210 + 52*light) + shine
-      projected[i+4] = (97 + 108*light)*(1-heat) + heat*(48 + 81*light) + shine
-      projected[i+5] = (143 + 85*light)*(1-heat) + heat*(21 + 30*light) + shine
+      // Soft key, cool bounce and a narrow rim preserve detail in profile.
+      const key = Math.max(0, -.56*nx + .71*ny + .43*nz)
+      const fill = Math.max(0, .84*nx - .28*ny + .35*nz)
+      const spec = Math.max(0, -.32*nx + .41*ny + .85*nz)
+      projected[i+3] = .12 + .7*key + .25*fill + .09*nz
+      projected[i+4] = 95*(1-nz)**3 + 57*spec**26
+      projected[i+5] = weights[i/6]
     }
     image.data.fill(0)
     depth.fill(-Infinity)
@@ -110,6 +140,27 @@ export function createRenderer(canvas, { vertices, indices }, labels) {
       triangle(indices[i]*6, indices[i+1]*6, indices[i+2]*6)
     }
     context.putImageData(image, 0, 0)
+
+    // Anchor leaders to visible vertices near the middle of each area.
+    const pins = []
+    if (!focus && zoom === 1 && targets.length) {
+      const anchors = targets.map(target => ({
+        x: width/2 + ((target.bilateral ? target.offset : target.x)*cos + target.z*sin)*scale,
+        y: height/2 - (target.y-center)*scale,
+      }))
+      for (let i = 0; i < weights.length; i++) {
+        if (weights[i] > .98) continue
+        const j = nearest[i]
+        const x = projected[6*i], y = projected[6*i+1]
+        const z = depth[Math.round(y)*width + Math.round(x)]
+        if (Math.abs(z - projected[6*i+2]) > .6) continue
+        const dx = x - anchors[j].x
+        const dy = y - anchors[j].y
+        const score = (dx*dx + dy*dy)/(scale*scale) + 8*weights[i]
+        if (!pins[j] || pins[j].score > score) pins[j] = { x: x/width, y: y/height, score }
+      }
+    }
+    return pins
   }
 
   // Interpolate depth and lighting across each projected triangle.
@@ -133,12 +184,20 @@ export function createRenderer(canvas, { vertices, indices }, labels) {
         const z = w*p[a+2] + u*p[b+2] + v*p[c+2]
         if (z <= depth[at]) continue
         depth[at] = z
-        for (let k = 0; k < 3; k++) {
-          image.data[4*at+k] = w*p[a+3+k] + u*p[b+3+k] + v*p[c+3+k]
-        }
+        const light = w*p[a+3] + u*p[b+3] + v*p[c+3]
+        const shine = w*p[a+4] + u*p[b+4] + v*p[c+4]
+        // Interpolate the distance before shading to keep borders smooth at high zoom.
+        const d = w*p[a+5] + u*p[b+5] + v*p[c+5]
+        const t = Math.max(0, Math.min(1, (1.21-d)*2.45))
+        const heat = t*t*(3-2*t)
+        const cool = 1-heat
+        image.data[4*at] = cool*(21 + 159*light) + heat*(196 + 90*light) + shine
+        image.data[4*at+1] = cool*(71 + 159*light) + heat*(34 + 120*light) + shine
+        image.data[4*at+2] = cool*(124 + 127*light) + heat*(6 + 62*light) + shine
         image.data[4*at+3] = 255
       }
     }
   }
+  draw.pick = pick
   return draw
 }

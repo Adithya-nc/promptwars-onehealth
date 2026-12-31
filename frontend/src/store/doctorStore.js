@@ -55,9 +55,11 @@ export const useDoctorStore = create((set, get) => ({
 
   /** Search patient by OneHealth Patient ID */
   searchPatientById: async (patientId) => {
-    set({ patientSearchLoading: true, patientSearchError: null, patientSearchResult: null });
+    const lookup = Symbol()
+    set({ lookup, patientSearchLoading: true, patientSearchError: null, patientSearchResult: null });
     try {
       const data = await doctorService.searchPatientById(patientId);
+      if (get().lookup !== lookup) return
       set({ patientSearchResult: data.patient || null, patientSearchLoading: false });
     } catch (err) {
       const status = err.response?.status;
@@ -69,6 +71,7 @@ export const useDoctorStore = create((set, get) => ({
       } else {
         message = err.response?.data?.error?.message || 'Search failed. Please try again.';
       }
+      if (get().lookup !== lookup) return
       set({ patientSearchLoading: false, patientSearchError: message });
     }
   },
@@ -93,7 +96,7 @@ export const useDoctorStore = create((set, get) => ({
     }
   },
 
-  clearPatientSearch: () => set({ patientSearchResult: null, patientSearchError: null }),
+  clearPatientSearch: () => set({ lookup: null, patientSearchLoading: false, patientSearchResult: null, patientSearchError: null }),
   clearSelectedPatient: () => set({ selectedPatient: null, selectedPatientError: null }),
 
   setPatients: (patients) => set({ patients }),

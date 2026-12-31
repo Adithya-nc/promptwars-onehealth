@@ -6,7 +6,6 @@ import {
   Activity,
   Droplet,
   ChevronRight,
-  ShieldAlert,
   RefreshCw,
   UserSearch,
   AlertCircle,
@@ -21,6 +20,8 @@ function PatientIdSearch() {
   const navigate = useNavigate()
   const { searchPatientById, patientSearchResult, patientSearchLoading, patientSearchError, clearPatientSearch } = useDoctorStore()
   const [inputId, setInputId] = useState('')
+
+  useEffect(() => () => clearPatientSearch(), [clearPatientSearch])
 
   const handleSearch = async (e) => {
     e?.preventDefault()
@@ -38,8 +39,8 @@ function PatientIdSearch() {
       <h3 className="text-sm font-bold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
         <UserSearch className="w-4 h-4 text-blue-600" /> Find Patient by ID
       </h3>
-      <form onSubmit={handleSearch} className="flex gap-3 mb-4">
-        <div className="relative flex-1">
+      <form onSubmit={handleSearch} className="flex flex-wrap gap-3 mb-4">
+        <div className="relative basis-full sm:basis-40 flex-1">
           <input
             type="text"
             value={inputId}
@@ -73,14 +74,15 @@ function PatientIdSearch() {
       <AnimatePresence>
         {patientSearchError && (
           <motion.div
+            role="status"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl flex items-start gap-3"
+            className="p-4 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-xl flex flex-wrap items-start gap-3"
           >
             <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Access Not Granted</p>
+              <p className="text-sm font-bold text-amber-800 dark:text-amber-300">Lookup unsuccessful</p>
               <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">{patientSearchError}</p>
             </div>
           </motion.div>
@@ -88,24 +90,25 @@ function PatientIdSearch() {
 
         {patientSearchResult && (
           <motion.div
+            role="status"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             className="p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 rounded-xl"
           >
-            <div className="flex items-start gap-3">
+            <div className="flex flex-wrap items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-black text-sm shrink-0">
                 {(patientSearchResult.name || 'P').split(' ').map(n => n[0]).join('').slice(0,2)}
               </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-2 mb-0.5">
+              <div className="flex-1 basis-36 break-words">
+                <div className="flex flex-wrap items-center gap-2 mb-0.5">
                   <h4 className="font-bold text-emerald-900 dark:text-emerald-200">{patientSearchResult.name}</h4>
                   <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[10px] font-black rounded-full uppercase flex items-center gap-1">
                     <CheckCircle2 className="w-2.5 h-2.5" /> Consent Active
                   </span>
                 </div>
                 <p className="text-xs text-emerald-700 dark:text-emerald-400 font-mono font-bold">{patientSearchResult.patient_id}</p>
-                <div className="flex gap-4 mt-2 text-xs text-emerald-800 dark:text-emerald-300">
+                <div className="flex flex-wrap gap-2 mt-2 text-xs text-emerald-800 dark:text-emerald-300">
                   {patientSearchResult.blood_group && (
                     <span className="flex items-center gap-1">
                       <Droplet className="w-3 h-3" /> {patientSearchResult.blood_group}
@@ -136,20 +139,16 @@ function PatientIdSearch() {
 
 // ── Patient Card ──────────────────────────────────────────────────────────────
 function PatientCard({ patient, cardVariant, onClick }) {
-  const risk = (patient.chronic_diseases?.length > 1) ? 'high'
-    : (patient.chronic_diseases?.length > 0) ? 'moderate'
-    : 'low'
   const initials = (patient.name || 'P').split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()
 
   return (
-    <motion.div variants={cardVariant} layout>
+    <motion.div variants={cardVariant} layout className="relative min-w-0">
       <GlassCard
         className="overflow-hidden p-0 group border-none shadow-xl flex flex-col justify-between cursor-pointer"
-        onClick={onClick}
       >
         {/* Card Header */}
-        <div className="p-6 pb-4 flex justify-between items-start">
-          <div className="flex gap-4">
+        <div className="p-5 pb-4 flex flex-wrap gap-2 justify-between items-start">
+          <div className="flex gap-3 min-w-0 [overflow-wrap:anywhere]">
             <div className="relative">
               <motion.div
                 whileHover={{ scale: 1.05, rotate: 5 }}
@@ -157,15 +156,14 @@ function PatientCard({ patient, cardVariant, onClick }) {
               >
                 {initials}
               </motion.div>
-              {risk === 'high' && (
-                <div className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 rounded-full border-2 border-white dark:border-slate-900 flex items-center justify-center shadow-md animate-pulse">
-                  <ShieldAlert className="w-3 h-3 text-white" />
-                </div>
-              )}
             </div>
             <div>
-              <h3 className="font-black text-base text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
-                {patient.name}
+              <h3 className="break-words font-black text-base text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors duration-300">
+                <button type="button" onClick={onClick}
+                  aria-label={`Open passport for ${patient.name || 'patient'} (${patient.patient_id})`}
+                  className="text-left after:absolute after:inset-0 after:z-10 focus-visible:after:ring-2 after:ring-inset after:ring-blue-500 after:rounded-2xl">
+                  {patient.name || patient.patient_id}
+                </button>
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono font-bold">
                 {patient.patient_id}
@@ -196,13 +194,13 @@ function PatientCard({ patient, cardVariant, onClick }) {
               <Activity className="w-3 h-3 text-blue-500" /> Conditions
             </p>
             <p className="font-bold text-slate-900 dark:text-white text-sm">
-              {patient.chronic_diseases?.length || 0}
+              {patient.chronic_diseases?.length ?? '—'}
             </p>
           </div>
           <div>
             <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">Allergies</p>
             <p className="font-bold text-slate-900 dark:text-white text-sm">
-              {patient.allergies_count || 0}
+              {patient.allergies_count ?? '—'}
             </p>
           </div>
         </div>
@@ -220,7 +218,7 @@ function PatientCard({ patient, cardVariant, onClick }) {
             ))}
             {!patient.chronic_diseases?.length && (
               <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider border bg-emerald-50 border-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400">
-                Healthy
+                No chronic conditions listed
               </span>
             )}
           </div>
@@ -248,15 +246,27 @@ export function PatientDirectory() {
     loadPatients()
   }, [loadPatients])
 
-  // Client-side filter on top of what backend returns
-  const filteredPatients = patients.filter(p => {
-    if (!searchTerm.trim()) return true
-    const q = searchTerm.toLowerCase()
-    return (
-      (p.name || '').toLowerCase().includes(q) ||
-      (p.patient_id || '').toLowerCase().includes(q)
+  const [group, setGroup] = useState('')
+  const [order, setOrder] = useState('default')
+  const groups = [...new Set(patients.map(p => p.blood_group).filter(Boolean))].sort()
+  const query = searchTerm.trim().toLowerCase()
+  const filteredPatients = patients.filter(p =>
+    (!group || p.blood_group === group) &&
+    [p.name, p.patient_id].some(value => (value || '').toLowerCase().includes(query))
+  )
+  if (order !== 'default') {
+    filteredPatients.sort((a, b) =>
+      (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }) *
+      (order === 'asc' ? 1 : -1)
     )
-  })
+  }
+
+  function resetDirectory() {
+    setSearchTerm('')
+    setGroup('')
+    setOrder('default')
+    setShowAll(false)
+  }
 
   const container = {
     hidden: {},
@@ -275,18 +285,18 @@ export function PatientDirectory() {
       <GlassCard className="p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex-1">
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-1.5">Patient Search & Directory</h2>
+            <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-1.5">Patient directory</h2>
             <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              Search by Patient ID or Name to access authorized Health Passports.
+              Search patients who have granted you access.
             </p>
           </div>
 
           <div className="flex gap-3 items-center flex-1 max-w-lg">
-            <div className="relative flex-1">
+            <div className="relative min-w-0 flex-1">
               <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search patient by name or ID (e.g. OH-P-AAAB2C3)..."
+                placeholder="Name or patient ID"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 aria-label="Filter patients"
@@ -295,6 +305,7 @@ export function PatientDirectory() {
             </div>
             <button
               onClick={loadPatients}
+              disabled={patientsLoading}
               aria-label="Refresh patients"
               className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition-colors"
             >
@@ -304,8 +315,7 @@ export function PatientDirectory() {
         </div>
       </GlassCard>
 
-      {/* Patient ID Search */}
-      <PatientIdSearch />
+
 
       {/* Error State */}
       {patientsError && (
@@ -344,16 +354,16 @@ export function PatientDirectory() {
       )}
 
       {/* Patient Grid or Initial Search Prompt */}
-      {!patientsLoading && (
+      {!patientsLoading && !patientsError && (
         <>
           {!searchTerm.trim() && !showAll ? (
             <div className="py-14 text-center relative z-10 bg-[var(--color-surface)]/30 border border-[var(--color-border)]/50 rounded-3xl p-8 backdrop-blur-sm">
               <div className="w-16 h-16 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-2xl flex items-center justify-center mx-auto mb-4 text-blue-600 shadow-md">
                 <UserSearch className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Patient Search Command</h3>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Find a patient</h3>
               <p className="text-slate-500 dark:text-slate-400 max-w-md mx-auto text-sm leading-relaxed mb-6 font-medium">
-                Enter a OneHealth Patient ID or patient name in the search bar above to look up records, or view all consented patients.
+                Search above or open the full directory. Patient cards stay hidden until you choose to view them.
               </p>
               <div className="flex items-center justify-center gap-3">
                 <Button
@@ -362,24 +372,31 @@ export function PatientDirectory() {
                   onClick={() => setShowAll(true)}
                   className="text-xs font-bold"
                 >
-                  <Users className="w-4 h-4 mr-1.5" /> View Consented Patient Directory ({patients.length})
+                  <Users className="w-4 h-4 mr-1.5" /> View patients ({patients.length})
                 </Button>
               </div>
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between px-1">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  {searchTerm.trim() ? `Search Results for "${searchTerm}" (${filteredPatients.length})` : `All Consented Patients (${patients.length})`}
+              <div className="flex flex-wrap items-center gap-3 text-sm text-slate-700 dark:text-slate-200">
+                <p role="status" className="mr-auto font-semibold">
+                  {filteredPatients.length} of {patients.length} patients
                 </p>
-                {showAll && !searchTerm.trim() && (
-                  <button
-                    onClick={() => setShowAll(false)}
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-bold"
-                  >
-                    Hide Directory
-                  </button>
-                )}
+                <select aria-label="Blood group" value={group} onChange={e => setGroup(e.target.value)}
+                  className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5">
+                  <option value="">All blood groups</option>
+                  {groups.map(g => <option key={g}>{g}</option>)}
+                  {group && !groups.includes(group) && <option>{group}</option>}
+                </select>
+                <select aria-label="Sort patients" value={order} onChange={e => setOrder(e.target.value)}
+                  className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2.5">
+                  <option value="default">Default order</option>
+                  <option value="asc">Name A–Z</option>
+                  <option value="desc">Name Z–A</option>
+                </select>
+                <button onClick={resetDirectory} className="font-semibold text-blue-600 dark:text-blue-400 hover:underline py-2">
+                  Hide directory
+                </button>
               </div>
 
               <motion.div
@@ -408,15 +425,15 @@ export function PatientDirectory() {
                   </div>
                   <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">No Matching Patients</h3>
                   <p className="text-slate-500 dark:text-slate-400 max-w-sm mx-auto text-sm">
-                    No authorized patients found matching "{searchTerm}". Please check the ID or name.
+                    {patients.length ? 'Try another name, ID or blood group.' : 'No patients have granted access.'}
                   </p>
                   <Button
                     variant="outline"
                     size="sm"
                     className="mt-4"
-                    onClick={() => { setSearchTerm(''); setShowAll(false); }}
+                    onClick={resetDirectory}
                   >
-                    Reset Search
+                    Reset directory
                   </Button>
                 </div>
               )}
@@ -424,6 +441,7 @@ export function PatientDirectory() {
           )}
         </>
       )}
+      <PatientIdSearch />
     </div>
   )
 }

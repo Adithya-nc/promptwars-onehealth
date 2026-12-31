@@ -6,11 +6,16 @@ const patterns = {
   Back: /back(?:ache)?|spine|lumbar/,
   Pelvis: /pelvis|pelvic|groin|hips?/,
   Shoulder: /shoulders?/,
-  Arm: /arms?|forearms?|elbows?/,
-  Hand: /hands?|wrists?|fingers?|thumbs?/,
-  Leg: /legs?|thighs?|calf|calves|shins?/,
+  Arm: /arms?|forearms?/,
+  Elbow: /elbows?/,
+  Hand: /hands?|fingers?|thumbs?/,
+  Wrist: /wrists?/,
+  Leg: /legs?|shins?/,
+  Thigh: /thighs?/,
+  Calf: /calf|calves/,
   Knee: /knees?/,
-  Foot: /feet|foot|ankles?|toes?/,
+  Ankle: /ankles?/,
+  Foot: /feet|foot|toes?/,
 }
 
 export function findRegions(symptoms) {
@@ -21,7 +26,7 @@ export function findRegions(symptoms) {
       for (const [name, pattern] of Object.entries(patterns)) {
         if (!new RegExp('\\b(?:' + pattern.source + ')\\b').test(part)) continue
         const side = part.match(/\b(left|right)\b/)?.[0]
-        const paired = ['Shoulder', 'Arm', 'Hand', 'Leg', 'Knee', 'Foot'].includes(name)
+        const paired = ['Shoulder', 'Arm', 'Elbow', 'Hand', 'Wrist', 'Leg', 'Thigh', 'Calf', 'Knee', 'Ankle', 'Foot'].includes(name)
         regions.add(side && paired ? side + ' ' + name.toLowerCase() : name)
       }
     }

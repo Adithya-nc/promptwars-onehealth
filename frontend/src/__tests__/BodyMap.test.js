@@ -1,0 +1,43 @@
+import { readFileSync } from 'node:fs'
+import { expect, it, vi } from 'vitest'
+import { areaView, createRenderer, loadFigure } from '../components/symptom/mannequin'
+import { findRegions } from '../components/symptom/regions'
+
+it('distinguishes smaller joints from their neighboring body areas', () => {
+  const labels = findRegions(['left elbow', 'right wrist', 'ankles', 'left calf', 'right thigh'])
+  expect(labels).toEqual(['left elbow', 'right wrist', 'Ankle', 'left calf', 'right thigh'])
+  expect(areaView('left calf').angle).toBe(180)
+  expect(areaView('right wrist').distance(-36, 96, 3)).toBe(0)
+  expect(areaView('right wrist').distance(36, 96, 3)).toBeGreaterThan(1)
+})
+
+it('renders the actual mesh, reverses screen sides on rotation and enlarges focused highlights', async () => {
+  const file = readFileSync('src/assets/mannequin.bin')
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true, arrayBuffer: async () => Uint8Array.from(file).buffer,
+  })
+  const mesh = await loadFigure().finally(() => request.mockRestore())
+  const width = 200, height = 280
+  const data = new Uint8ClampedArray(width * height * 4)
+  const canvas = { width, height, getContext: () => ({
+    createImageData: () => ({ data }), putImageData: vi.fn(),
+  }) }
+  const draw = createRenderer(canvas, mesh, ['left knee'])
+  function highlightedPixels() {
+    const xs = []
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > data[i + 2]) xs.push((i / 4) % width)
+    }
+    return xs
+  }
+  draw(0)
+  const front = highlightedPixels()
+  expect(front.length).toBeGreaterThan(50)
+  expect(Math.min(...front)).toBeGreaterThan(width / 2)
+  draw(180)
+  expect(Math.max(...highlightedPixels())).toBeLessThan(width / 2)
+  draw(0, areaView('left knee'))
+  expect(highlightedPixels().length).toBeGreaterThan(front.length * 4)
+  createRenderer(canvas, mesh, [])(0)
+  expect(highlightedPixels()).toHaveLength(0)
+})

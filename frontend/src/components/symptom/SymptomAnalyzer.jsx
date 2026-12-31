@@ -1,7 +1,8 @@
-import { useState, useRef } from 'react'
+import { lazy, Suspense, useState, useRef } from 'react'
+import { z } from 'zod'
 import { motion } from 'framer-motion'
 import {
-  Stethoscope, Send, Sparkles, AlertTriangle, Pill, Save,
+  Stethoscope, Send, Sparkles, AlertTriangle, Save,
   RefreshCw, X, HelpCircle, Info, ShieldAlert,
   Phone, CheckCircle2, Search, Activity
 } from 'lucide-react'
@@ -14,68 +15,57 @@ import { SYMPTOM_CATEGORIES, DURATION_OPTIONS } from '../../utils/constants'
 import { cn } from '../../utils/formatters'
 import api from '../../services/api'
 
-// Reliable fallback clinical triage dataset
-const FALLBACK_TRIAGE = {
-  severity: 'medium',
-  urgency: 'Moderate — Self-Care with Clinical Monitoring',
-  severity_explanation: 'Your reported symptoms indicate an acute upper respiratory viral syndrome or benign viral pharyngitis. Rest and diligent hydration are the primary recommended interventions.',
-  possible_conditions: [
-    {
-      name: 'Viral Upper Respiratory Infection (Common Cold)',
-      explanation: 'Self-limiting viral involvement of the nasopharyngeal mucosa with immune-mediated congestion and mild fever.',
-      confidence: 'high'
-    },
-    {
-      name: 'Seasonal Influenza (Flu)',
-      explanation: 'Systemic viral manifestation presenting with myalgia, intermittent headache, and thermal instability.',
-      confidence: 'moderate'
-    },
-    {
-      name: 'Allergic Rhinosinusitis',
-      explanation: 'Environmental allergen hypersensitivity with mucosal irritation and secondary sinus pressure.',
-      confidence: 'low'
-    }
-  ],
-  recommendations: [
-    'Ensure 8 to 9 hours of restorative sleep to support natural cell-mediated immunity.',
-    'Maintain daily fluid intake at 2.5–3 liters (warm broths, water, herbal teas).',
-    'Perform warm saline gargles 3 times daily to soothe pharyngeal discomfort.',
-    'Use steam inhalation with eucalyptus oil to facilitate mucosal drainage.'
-  ],
-  otc_suggestions: [
-    { medicine: 'Paracetamol 500mg', dosage_note: '1 tablet every 6–8 hours as needed for thermal relief or headache' },
-    { medicine: 'Saline Nasal Mist', dosage_note: '2 sprays per nostril 3 times daily to lubricate mucosa' },
-    { medicine: 'Cetirizine 10mg', dosage_note: '1 tablet at bedtime if nighttime nasal congestion impairs sleep' }
-  ],
-  warning_signs: [
-    'Temperature exceeding 103°F (39.4°C) unresponsive to antipyretics',
-    'Shortness of breath or acute chest discomfort at rest',
-    'Severe unilateral ear pain or stiff neck accompanied by light sensitivity',
-    'Symptoms progressively worsening after 5 consecutive days'
-  ],
-  seek_emergency: false,
-  disclaimer: 'AI-assisted clinical triage only. Not a medical diagnosis or prescription. Always consult a qualified medical professional for health concerns.'
+const BodyMap = lazy(() => import('./BodyMap').catch(() => ({
+  default: () => <p role="status">The 3D map could not load.</p>
+})))
+
+const nonempty = z.string().trim().min(1)
+const assessment = z.object({
+  severity: z.enum(['low', 'medium', 'high', 'critical']),
+  urgency: nonempty,
+  severity_explanation: nonempty,
+  possible_conditions: z.array(z.object({ name: nonempty, explanation: nonempty })),
+  recommendations: z.array(nonempty).min(1),
+  warning_signs: z.array(nonempty).min(1),
+  seek_emergency: z.boolean(),
+  disclaimer: nonempty,
+}).refine(result => result.seek_emergency === (result.severity === 'critical'))
+
+function historyLabels(items) {
+  if (!Array.isArray(items)) return []
+  return items.map(item => typeof item === 'string' ? item : item?.name)
+    .filter(label => typeof label === 'string' && label.trim())
 }
 
 export default function SymptomAnalyzer() {
   const profile = useUserStore(s => s.profile)
-  const p = profile?.profile
+  const p = profile?.profile ?? profile
+  const history = {
+    chronic_diseases: historyLabels(p?.chronic_diseases),
+    allergies: historyLabels(p?.allergies),
+  }
+  const historySummary = [
+    history.chronic_diseases.length > 0 && 'Conditions: ' + history.chronic_diseases.join(', '),
+    history.allergies.length > 0 && 'Allergies: ' + history.allergies.join(', '),
+  ].filter(Boolean).join(' · ')
   const addRecord = useRecordsStore(s => s.addRecord)
   const toast = useToast()
 
   // State management
-  const [selectedSymptoms, setSelectedSymptoms] = useState(['Fever', 'Cough'])
-  const [duration, setDuration] = useState('1-3days')
-  const [severityLevel, setSeverityLevel] = useState('moderate')
+  const [selectedSymptoms, setSelectedSymptoms] = useState([])
+  const [duration, setDuration] = useState('')
+  const [severityLevel, setSeverityLevel] = useState('')
+  const [course, setCourse] = useState('')
   const [customInput, setCustomInput] = useState('')
   const [activeCategory, setActiveCategory] = useState('General')
-  const [includeContext, setIncludeContext] = useState(true)
+  const [includeContext, setIncludeContext] = useState(false)
 
   // AI analysis lifecycle
   const [isAnalyzing, setIsAnalyzing] = useState(false)
-  const [analysisStep, setAnalysisStep] = useState(0)
+  const [analysisError, setAnalysisError] = useState('')
+  const [unassessed, setUnassessed] = useState(null)
   const [triageResult, setTriageResult] = useState(null)
-  const [activeTab, setActiveTab] = useState('all') // 'all', 'conditions', 'careplan', 'otc', 'warnings'
+  const [activeTab, setActiveTab] = useState('all')
 
   // Interactive follow-up questions
   const [followUpQuery, setFollowUpQuery] = useState('')
@@ -85,7 +75,13 @@ export default function SymptomAnalyzer() {
   const resultsRef = useRef(null)
   const categories = Object.keys(SYMPTOM_CATEGORIES)
 
+  function clearError() {
+    setAnalysisError('')
+    setUnassessed(null)
+  }
+
   const toggleSymptom = (symptom) => {
+    clearError()
     setSelectedSymptoms(prev =>
       prev.includes(symptom) ? prev.filter(s => s !== symptom) : [...prev, symptom]
     )
@@ -94,6 +90,7 @@ export default function SymptomAnalyzer() {
   const handleAddCustomSymptom = (e) => {
     e?.preventDefault()
     if (!customInput.trim()) return
+    clearError()
     const cleaned = customInput.trim()
     if (!selectedSymptoms.includes(cleaned)) {
       setSelectedSymptoms(prev => [...prev, cleaned])
@@ -101,48 +98,39 @@ export default function SymptomAnalyzer() {
     setCustomInput('')
   }
 
+  const durationLabel = DURATION_OPTIONS.find(option => option.value === duration)?.label
+  const followUpRequest = useRef(null)
+
   const handleStartAnalysis = async () => {
-    if (selectedSymptoms.length === 0) {
-      toast.warning('No Symptoms Selected', 'Please pick or type at least one symptom to analyze.')
+    const symptoms = [...new Set([...selectedSymptoms, customInput.trim()].filter(Boolean))]
+    if (!symptoms.length || isAnalyzing) return
+    if (!durationLabel || !severityLevel) {
+      setAnalysisError('Choose how long you’ve had symptoms and how severe they feel.')
       return
     }
 
+    setSelectedSymptoms(symptoms)
+    setCustomInput('')
+    clearError()
     setIsAnalyzing(true)
-    setAnalysisStep(1)
-
-    // Progress animation milestones
-    const timer1 = setTimeout(() => setAnalysisStep(2), 700)
-    const timer2 = setTimeout(() => setAnalysisStep(3), 1500)
-
     try {
-      // Call real backend endpoint
-      const response = await api.post('/ai/analyze-symptoms', {
-        symptoms: selectedSymptoms,
-        duration,
+      const shareHistory = includeContext && Boolean(historySummary)
+      const { data } = await api.post('/ai/analyze-symptoms', {
+        symptoms,
+        duration: durationLabel,
         severity: severityLevel,
-        include_context: includeContext
-      })
-
-      clearTimeout(timer1)
-      clearTimeout(timer2)
-
-      if (response.data && response.data.severity) {
-        setTriageResult(response.data)
-      } else {
-        setTriageResult(FALLBACK_TRIAGE)
-      }
+        ...(course && { course }),
+        include_context: shareHistory,
+        ...(shareHistory && { history }),
+      }, { timeout: 30000 })
+      const result = assessment.parse(data)
+      setTriageResult({ ...result, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })
+      requestAnimationFrame(() => resultsRef.current?.focus())
     } catch {
-      // Graceful fallback to rich clinical triage data
-      clearTimeout(timer1)
-      clearTimeout(timer2)
-      setTriageResult(FALLBACK_TRIAGE)
+      setUnassessed(symptoms)
+      setAnalysisError('AI assessment unavailable. Try again or contact a clinician. Seek urgent care for severe or worsening symptoms. For possible emergencies, call local emergency services now.')
     } finally {
       setIsAnalyzing(false)
-      setAnalysisStep(0)
-      // Smooth scroll to results
-      setTimeout(() => {
-        resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      }, 100)
     }
   }
 
@@ -157,7 +145,7 @@ export default function SymptomAnalyzer() {
       metadata: {
         doctor_name: 'oneHealth AI',
         hospital: 'Digital Triage Protocol',
-        notes: `Duration: ${duration} · Severity: ${severityLevel} · Urgency: ${triageResult.urgency || triageResult.severity}`
+        notes: `Duration: ${durationLabel} · Severity: ${severityLevel} · Urgency: ${triageResult.urgency || triageResult.severity}`
       },
       ai_analysis: {
         summary: triageResult.severity_explanation,
@@ -167,12 +155,23 @@ export default function SymptomAnalyzer() {
     toast.success('Saved to Passport', 'This clinical triage dossier is now recorded in your Health Passport.')
   }
 
-  const handleReset = () => {
+  const handleReset = (edit = false) => {
+    if (!edit) {
+      setSelectedSymptoms([])
+      setDuration('')
+      setCourse('')
+      setSeverityLevel('')
+      setIncludeContext(false)
+      setActiveCategory('General')
+    }
+    followUpRequest.current?.abort()
+    setAskingFollowUp(false)
+    setActiveTab('all')
+    clearError()
     setTriageResult(null)
     setFollowUpList([])
     setFollowUpQuery('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-    toast.info('New Assessment', 'Symptom checker reset. Enter your current symptoms.')
+    resultsRef.current?.closest('main')?.scrollTo?.({ top: 0 })
   }
 
   const handleSendFollowUp = async (e) => {
@@ -181,23 +180,23 @@ export default function SymptomAnalyzer() {
     const query = followUpQuery.trim()
     setFollowUpQuery('')
     setAskingFollowUp(true)
-
+    const controller = new AbortController()
+    followUpRequest.current = controller
     try {
-      const response = await api.post('/ai/chat', {
+      const { data } = await api.post('/ai/chat', {
         question: query,
-        context: `Patient symptoms: ${selectedSymptoms.join(', ')}. Duration: ${duration}. Severity: ${severityLevel}. Likely conditions: ${triageResult?.possible_conditions?.map(c => c.name).join(', ')}`
-      })
-      const answer = response.data?.answer || 'Consult a healthcare provider before modifying medications or dosages.'
-      setFollowUpList(prev => [...prev, { question: query, answer }])
+        symptom_followup: true,
+        context: JSON.stringify({ symptoms: selectedSymptoms, duration: durationLabel, severity: severityLevel, course,
+          assessment: triageResult.severity_explanation }),
+      }, { signal: controller.signal, timeout: 30000 })
+      const answer = nonempty.parse(data.answer)
+      if (!controller.signal.aborted) setFollowUpList(prev => [...prev, { question: query, answer }])
     } catch {
-      const mockAnswer = query.toLowerCase().includes('paracetamol')
-        ? 'Paracetamol is generally compatible with mild asthma, unlike NSAIDs such as ibuprofen or aspirin which can provoke bronchospasms in sensitive individuals. Always adhere strictly to prescribed dosages.'
-        : query.toLowerCase().includes('how long')
-        ? 'Viral respiratory syndromes typically peak around day 3 and subside within 7–10 days. If high fever persists beyond day 4, an in-person physical examination is recommended.'
-        : 'Based on your health passport history, monitor symptoms closely. If you experience unexpected worsening or shortness of breath, please contact your general practitioner immediately.'
-      setFollowUpList(prev => [...prev, { question: query, answer: mockAnswer }])
+      if (!controller.signal.aborted) setFollowUpList(prev => [...prev, {
+        question: query, answer: 'Follow-up unavailable. Please contact a clinician for guidance.'
+      }])
     } finally {
-      setAskingFollowUp(false)
+      if (!controller.signal.aborted) setAskingFollowUp(false)
     }
   }
 
@@ -243,10 +242,10 @@ export default function SymptomAnalyzer() {
             </span>
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-[var(--color-text-primary)] tracking-tight">
-                AI Symptom Analyzer & Triage
+                Symptom checker
               </h1>
               <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] font-medium mt-0.5">
-                Clinical symptom intelligence powered by Advanced Clinical AI Engine with integrated medical history.
+                Describe what you feel and where. AI can suggest next steps, but only a clinician can diagnose you.
               </p>
             </div>
           </div>
@@ -256,7 +255,7 @@ export default function SymptomAnalyzer() {
           <Button
             variant="outline"
             leftIcon={<RefreshCw size={14} />}
-            onClick={handleReset}
+            onClick={() => handleReset()}
             className="h-10 text-xs font-bold bg-white/60 dark:bg-slate-900/60"
           >
             New Symptom Check
@@ -264,12 +263,15 @@ export default function SymptomAnalyzer() {
         )}
       </div>
 
-      {/* STEP 1: Symptom Input & Configuration Wizard */}
+      <fieldset hidden={Boolean(triageResult)} onChange={clearError} disabled={isAnalyzing} className="min-w-0 space-y-4">
+        <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900 dark:bg-red-950/40 dark:text-red-200">
+          For chest pain, trouble breathing, sudden weakness on one side or other emergency symptoms, call local emergency services now. Do not wait for this check.
+        </p>
       <GlassCard className="p-6 relative overflow-hidden shadow-xl border-white/20 dark:border-white/5 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--color-border)]/40 pb-4">
           <div className="flex items-center gap-2">
             <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-black flex items-center justify-center">1</span>
-            <h2 className="text-base font-black text-[var(--color-text-primary)]">Select Reported Symptoms</h2>
+            <h2 className="text-base font-black text-[var(--color-text-primary)]">What symptoms do you have?</h2>
           </div>
           <span className="text-xs font-bold text-[var(--color-text-muted)]">
             {selectedSymptoms.length} symptom{selectedSymptoms.length === 1 ? '' : 's'} added
@@ -278,7 +280,7 @@ export default function SymptomAnalyzer() {
 
         {/* Selected Symptoms Badges */}
         <div className="space-y-2">
-          <p className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Active Symptom Register</p>
+          <p className="text-xs font-bold text-[var(--color-text-muted)] uppercase tracking-wider">Your symptoms</p>
           <div className="flex flex-wrap gap-2 min-h-[44px] p-3 rounded-2xl bg-[var(--color-surface-2)]/60 border border-[var(--color-border)]/40 items-center">
             {selectedSymptoms.length === 0 ? (
               <span className="text-xs text-[var(--color-text-muted)] italic">No symptoms selected yet. Choose from categories below or type your own.</span>
@@ -286,7 +288,7 @@ export default function SymptomAnalyzer() {
               selectedSymptoms.map(sym => (
                 <span
                   key={sym}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm"
+                  className="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold shadow-sm"
                 >
                   {sym}
                   <button
@@ -305,7 +307,7 @@ export default function SymptomAnalyzer() {
 
         {/* Custom Symptom Search Input */}
         <form onSubmit={handleAddCustomSymptom} className="flex gap-2">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" aria-hidden="true" />
             <input
               id="custom-symptom-input"
@@ -313,7 +315,7 @@ export default function SymptomAnalyzer() {
               aria-label="Custom symptom input"
               value={customInput}
               onChange={e => setCustomInput(e.target.value)}
-              placeholder="Type any other symptom (e.g. sore throat, dizziness, wheezing)..."
+              placeholder="e.g. left knee pain after running"
               className="w-full h-11 pl-10 pr-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
@@ -349,6 +351,7 @@ export default function SymptomAnalyzer() {
               return (
                 <button
                   key={chip}
+                  aria-pressed={active}
                   type="button"
                   onClick={() => toggleSymptom(chip)}
                   className={cn(
@@ -365,6 +368,17 @@ export default function SymptomAnalyzer() {
           </div>
         </div>
 
+        <div className="flex flex-wrap gap-2 items-center">
+          <label htmlFor="symptom-course" className="text-sm font-semibold">How are your symptoms changing?</label>
+          <select id="symptom-course" value={course} onChange={e => setCourse(e.target.value)}
+            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-sm">
+            <option value="">Not sure</option>
+            <option value="improving">Getting better</option>
+            <option value="unchanged">Staying the same</option>
+            <option value="worsening">Getting worse</option>
+          </select>
+        </div>
+
         {/* STEP 2: Duration, Severity & Medical Passport Context */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-[var(--color-border)]/40">
           {/* Duration */}
@@ -376,8 +390,9 @@ export default function SymptomAnalyzer() {
               {DURATION_OPTIONS.map(d => (
                 <button
                   key={d.value}
+                  aria-pressed={duration === d.value}
                   type="button"
-                  onClick={() => setDuration(d.value)}
+                  onClick={() => { clearError(); setDuration(d.value) }}
                   className={cn(
                     'px-2.5 py-2 rounded-xl text-xs font-bold border transition-all text-center',
                     duration === d.value
@@ -404,8 +419,9 @@ export default function SymptomAnalyzer() {
               ].map(s => (
                 <button
                   key={s.id}
+                  aria-pressed={severityLevel === s.id}
                   type="button"
-                  onClick={() => setSeverityLevel(s.id)}
+                  onClick={() => { clearError(); setSeverityLevel(s.id) }}
                   className={cn(
                     'w-full p-2 rounded-xl text-left border transition-all text-xs flex items-center justify-between',
                     severityLevel === s.id
@@ -424,22 +440,23 @@ export default function SymptomAnalyzer() {
           <div className="flex flex-col justify-between">
             <div>
               <label className="text-xs font-black uppercase tracking-wider text-[var(--color-text-muted)] block mb-2">
-                Health Passport Sync
+                Optional history
               </label>
               <div className="p-3 rounded-2xl bg-[var(--color-surface-2)]/80 border border-[var(--color-border)]/50 text-xs space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label htmlFor="sync-context-checkbox" className="font-bold text-[var(--color-text-primary)] cursor-pointer">Cross-reference records</label>
+                  <label htmlFor="sync-context-checkbox" className="font-bold text-[var(--color-text-primary)] cursor-pointer">Include in this check</label>
                   <input
                     id="sync-context-checkbox"
                     type="checkbox"
-                    checked={includeContext}
+                    disabled={!historySummary}
+                    checked={includeContext && Boolean(historySummary)}
                     onChange={e => setIncludeContext(e.target.checked)}
-                    aria-label="Cross-reference records with Health Passport"
+                    aria-label="Include in this check with Health Passport"
                     className="rounded accent-blue-600 cursor-pointer"
                   />
                 </div>
                 <p className="text-[11px] text-[var(--color-text-secondary)] leading-relaxed">
-                  Incorporates your active medical logs ({p?.chronic_diseases?.[0] || 'Asthma'} & {p?.allergies?.[0] || 'Penicillin'}) into AI triage decisions.
+                  {historySummary ? 'If selected, these details go to the AI provider (Groq). ' + historySummary : 'No conditions or allergies available to share.'}
                 </p>
               </div>
             </div>
@@ -448,50 +465,39 @@ export default function SymptomAnalyzer() {
             <div className="pt-4">
               <Button
                 onClick={handleStartAnalysis}
-                disabled={isAnalyzing || selectedSymptoms.length === 0}
+                disabled={isAnalyzing || (!selectedSymptoms.length && !customInput.trim())}
+                isLoading={isAnalyzing}
                 className="w-full h-12 text-sm font-black bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 border-none shadow-xl shadow-blue-500/20 text-white"
                 leftIcon={<Sparkles size={18} className="animate-pulse" aria-hidden="true" />}
               >
-                {isAnalyzing ? 'Analyzing Clinical Signals...' : 'Analyze with AI'}
+                {isAnalyzing ? 'Checking symptoms…' : 'Analyze with AI'}
               </Button>
+              <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Groq processes your symptom report. Leave out names and contact details.</p>
             </div>
           </div>
         </div>
 
-        {/* Loading Progress Animation */}
-        {isAnalyzing && (
-          <motion.div
-            role="status"
-            aria-live="polite"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            className="p-5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 space-y-3"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full border-3 border-blue-600 border-t-transparent animate-spin flex-shrink-0" />
-              <div>
-                <p className="text-xs font-black text-blue-900 dark:text-blue-200 uppercase tracking-wider">
-                  Clinical AI Inference Active
-                </p>
-                <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">
-                  {analysisStep === 1 && 'Parsing symptom cluster and chronology...'}
-                  {analysisStep === 2 && 'Evaluating differential diagnoses & checking emergency flags...'}
-                  {analysisStep >= 3 && 'Synthesizing evidence-based care plan & OTC guidance...'}
-                </p>
-              </div>
-            </div>
-          </motion.div>
-        )}
+        {analysisError && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{analysisError}</p>}
       </GlassCard>
+      </fieldset>
+      {unassessed && (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold [overflow-wrap:anywhere]">Your entries only · {unassessed.join(', ')} · {durationLabel} · {severityLevel}</p>
+          <Suspense fallback={<p role="status">Loading symptom map…</p>}>
+            <BodyMap symptoms={unassessed} />
+          </Suspense>
+        </div>
+      )}
 
       {/* STEP 3: Complete, Dedicated AI Triage Results View */}
       {triageResult && (
         <motion.div
           ref={resultsRef}
+          tabIndex={-1}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="space-y-6 pt-2"
+          className="space-y-6 pt-2 scroll-mt-4 outline-none [overflow-wrap:anywhere]"
         >
           {/* Top Triage Urgency Hero */}
           <GlassCard className={cn('p-6 md:p-8 rounded-3xl border-2 shadow-2xl relative overflow-hidden', currentTheme.border, currentTheme.bg)}>
@@ -510,24 +516,23 @@ export default function SymptomAnalyzer() {
                 </div>
               </div>
 
-              {/* Action Buttons Header */}
-              <div className="flex items-center gap-2">
-                <Button
+              <div className="flex flex-wrap items-center gap-2">
+                {!triageResult.seek_emergency && <Button
                   size="sm"
                   onClick={handleSaveToPassport}
                   leftIcon={<Save size={14} />}
                   className="bg-blue-600 hover:bg-blue-700 text-white font-bold h-10 px-4 shadow-md shadow-blue-500/20"
                 >
                   Save to Passport
-                </Button>
+                </Button>}
                 <Button
                   size="sm"
                   variant="outline"
                   leftIcon={<RefreshCw size={14} />}
-                  onClick={handleReset}
+                  onClick={() => handleReset(true)}
                   className="font-bold h-10 px-4 bg-white/70 dark:bg-slate-900/70"
                 >
-                  Retest
+                  Edit symptoms
                 </Button>
               </div>
             </div>
@@ -538,11 +543,11 @@ export default function SymptomAnalyzer() {
                 {triageResult.severity_explanation}
               </p>
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--color-text-muted)] pt-1">
-                <span>Evaluated: <strong>{selectedSymptoms.join(', ')}</strong></span>
+                <span>Reported: <strong>{selectedSymptoms.join(', ')}</strong></span>
                 <span>·</span>
-                <span>Reported Duration: <strong>{duration}</strong></span>
+                <span>Duration: <strong>{durationLabel} · {severityLevel}{course && ' · ' + course}</strong></span>
                 <span>·</span>
-                <span>Timestamp: <strong>{new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</strong></span>
+                <span>Timestamp: <strong>{triageResult.time}</strong></span>
               </div>
             </div>
 
@@ -552,36 +557,39 @@ export default function SymptomAnalyzer() {
                 <div className="flex items-center gap-3">
                   <Phone size={24} className="animate-pulse flex-shrink-0" />
                   <div>
-                    <h3 className="font-black text-sm">Immediate Medical Attention Recommended</h3>
-                    <p className="text-xs text-red-100 mt-0.5 font-medium">Please do not wait. Call emergency dispatch or head to the nearest emergency ward.</p>
+                    <h3 className="font-black text-sm text-white">Get emergency help</h3>
+                    <p className="text-xs text-red-100 mt-0.5 font-medium">Call your local emergency number. Do not drive yourself.</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                   <a
                     href="tel:112"
                     className="px-4 py-2 bg-white text-red-600 font-black rounded-xl text-xs hover:bg-red-50 shadow-md transition-colors"
                   >
-                    Call 112 (National)
+                    112 (India)
                   </a>
                   <a
                     href="tel:108"
                     className="px-4 py-2 bg-red-800 text-white font-black rounded-xl text-xs hover:bg-red-900 border border-red-700 shadow-md transition-colors"
                   >
-                    Call 108 (Ambulance)
+                    108 (India ambulance)
                   </a>
                 </div>
               </div>
             )}
           </GlassCard>
 
+          <Suspense fallback={<p role="status">Loading symptom map…</p>}>
+            <BodyMap symptoms={selectedSymptoms} />
+          </Suspense>
+
           {/* Categorized Report Tabs */}
           <div className="flex gap-2 border-b border-[var(--color-border)]/50 pb-2 overflow-x-auto scrollbar-thin">
             {[
-              { id: 'all', label: 'Full Triage Dossier' },
-              { id: 'conditions', label: 'Possible Conditions' },
-              { id: 'careplan', label: 'Care Plan & Next Steps' },
-              { id: 'otc', label: 'Suggested OTC Medications' },
-              { id: 'warnings', label: 'Safety Warning Signs' },
+              { id: 'all', label: 'Overview' },
+              ...(triageResult.possible_conditions.length ? [{ id: 'conditions', label: 'Possible causes' }] : []),
+              { id: 'careplan', label: 'Next steps' },
+              { id: 'warnings', label: 'Warning signs' },
             ].map(tab => (
               <button
                 key={tab.id}
@@ -599,18 +607,15 @@ export default function SymptomAnalyzer() {
           </div>
 
           {/* Section 1: Possible Conditions */}
-          {(activeTab === 'all' || activeTab === 'conditions') && (
+          {triageResult.possible_conditions.length > 0 && (activeTab === 'all' || activeTab === 'conditions') && (
             <GlassCard className="p-6 space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles size={18} className="text-purple-600" />
                   <h3 className="text-base font-black text-[var(--color-text-primary)]">
-                    Differential Diagnoses & Conditions
+                    Possible causes to discuss with a clinician
                   </h3>
                 </div>
-                <span className="text-[10px] text-[var(--color-text-muted)] font-bold uppercase tracking-wider">
-                  Probability Scored
-                </span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -622,14 +627,6 @@ export default function SymptomAnalyzer() {
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <h4 className="font-bold text-sm text-[var(--color-text-primary)]">{c.name}</h4>
-                        <span className={cn(
-                          'text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full flex-shrink-0',
-                          c.confidence === 'high' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300' :
-                          c.confidence === 'moderate' ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' :
-                          'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300'
-                        )}>
-                          {c.confidence} Match
-                        </span>
                       </div>
                       <p className="text-xs text-[var(--color-text-secondary)] mt-2 leading-relaxed font-medium">
                         {c.explanation}
@@ -647,7 +644,7 @@ export default function SymptomAnalyzer() {
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={18} className="text-emerald-600" />
                 <h3 className="text-base font-black text-[var(--color-text-primary)]">
-                  Personalized Care Plan & Action Items
+                  Next steps
                 </h3>
               </div>
 
@@ -669,50 +666,13 @@ export default function SymptomAnalyzer() {
             </GlassCard>
           )}
 
-          {/* Section 3: Suggested OTC Medications */}
-          {(activeTab === 'all' || activeTab === 'otc') && (
-            <GlassCard className="p-6 space-y-4 shadow-xl">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Pill size={18} className="text-blue-600" />
-                  <h3 className="text-base font-black text-[var(--color-text-primary)]">
-                    Over-the-Counter (OTC) Guidance
-                  </h3>
-                </div>
-                <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold uppercase tracking-wider">
-                  Non-Prescription
-                </span>
-              </div>
-
-              {triageResult.otc_suggestions?.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  {triageResult.otc_suggestions.map((m, i) => (
-                    <div
-                      key={i}
-                      className="p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/50 dark:border-blue-900/30 space-y-1.5"
-                    >
-                      <p className="text-xs font-black text-blue-950 dark:text-blue-200">{m.medicine}</p>
-                      <p className="text-[11px] text-blue-800 dark:text-blue-300 font-medium leading-relaxed">
-                        {m.dosage_note}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-[var(--color-text-muted)] italic">
-                  No OTC medications recommended for acute critical presentations. Seek professional doctor prescription.
-                </p>
-              )}
-            </GlassCard>
-          )}
-
           {/* Section 4: Critical Warning Signs */}
           {(activeTab === 'all' || activeTab === 'warnings') && (
             <GlassCard className="p-6 space-y-4 shadow-xl border-amber-200/50 dark:border-amber-900/30">
               <div className="flex items-center gap-2">
                 <AlertTriangle size={18} className="text-amber-600" />
                 <h3 className="text-base font-black text-[var(--color-text-primary)]">
-                  Safety Escalation Triggers
+                  Warning signs
                 </h3>
               </div>
               <p className="text-xs text-[var(--color-text-secondary)] font-medium">
@@ -733,7 +693,7 @@ export default function SymptomAnalyzer() {
             </GlassCard>
           )}
 
-          {/* Interactive Follow-Up Questions Section */}
+          {!triageResult.seek_emergency && (
           <GlassCard className="p-6 space-y-4 shadow-xl">
             <div className="flex items-center gap-2">
               <HelpCircle size={18} className="text-indigo-600" />
@@ -742,7 +702,7 @@ export default function SymptomAnalyzer() {
               </h3>
             </div>
             <p className="text-xs text-[var(--color-text-secondary)] font-medium">
-              Have questions regarding medication compatibility or symptoms? Ask oneHealth AI for targeted guidance.
+              Ask about the assessment. For new or worsening symptoms, seek medical advice.
             </p>
 
             {followUpList.map((item, idx) => (
@@ -755,10 +715,11 @@ export default function SymptomAnalyzer() {
             <form onSubmit={handleSendFollowUp} className="flex gap-2">
               <input
                 type="text"
+                aria-label="Follow-up question"
                 value={followUpQuery}
                 onChange={e => setFollowUpQuery(e.target.value)}
-                placeholder="e.g. Can I take Paracetamol with my asthma inhaler?"
-                className="flex-1 h-11 px-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                placeholder="What should I tell my doctor?"
+                className="min-w-0 flex-1 h-11 px-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               />
               <Button
                 type="submit"
@@ -770,6 +731,7 @@ export default function SymptomAnalyzer() {
               </Button>
             </form>
           </GlassCard>
+          )}
 
           {/* Mandatory Clinical Disclaimer */}
           <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/30 flex items-start gap-3">

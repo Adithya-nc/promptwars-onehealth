@@ -36,7 +36,7 @@ export function AppShell({ title: propTitle, subtitle: propSubtitle }) {
       {/* Main content area */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden relative z-10">
         <Header title={title} subtitle={subtitle} />
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
+        <main className="flex-1 overflow-y-auto mb-[calc(4rem+env(safe-area-inset-bottom))] md:mb-0">
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}

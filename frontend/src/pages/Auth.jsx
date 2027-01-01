@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { HeartPulse, Mail, Phone, Lock, User, ArrowRight } from 'lucide-react'
+import { Mail, Phone, Lock, User, ArrowRight } from 'lucide-react'
+import Brand from '../components/ui/Brand'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { GlassCard } from '../components/ui/Card'
@@ -13,37 +14,18 @@ import { HealthcareBackground } from '../components/layout/HealthcareBackground'
 function AuthLayout({ children, title, subtitle }) {
   return (
     <div className="min-h-screen bg-[var(--color-background)] flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-300">
-      <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[var(--color-primary)] via-purple-500 to-[var(--color-accent)] z-50" />
       <HealthcareBackground variant="auth" />
       <div className="w-full max-w-md relative z-10">
-        {/* Logo */}
-        <motion.div 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="flex justify-center mb-8"
-        >
-          <Link to="/" className="flex items-center gap-3 group">
-            <motion.div 
-              whileHover={{ scale: 1.1, rotate: 180 }}
-              className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-purple-600 flex items-center justify-center shadow-lg"
-            >
-              <HeartPulse size={24} className="text-white" />
-            </motion.div>
-            <span className="text-2xl font-black text-[var(--color-text-primary)] group-hover:text-blue-500 transition-colors">oneHealth</span>
-          </Link>
-        </motion.div>
-
-        <GlassCard hoverGlow className="p-8 border border-white/20 dark:border-white/5 relative">
-          <Link to="/" className="absolute top-4 right-4 text-xs font-semibold text-slate-500 hover:text-[var(--color-primary)] flex items-center gap-1 transition-colors z-20">
-            ← Home
-          </Link>
+        <div className="flex justify-center mb-7">
+          <Link to="/" aria-label="OneHealth home"><Brand /></Link>
+        </div>
+        <GlassCard className="sm:p-9">
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
+            transition={{ duration: 0.2 }}
           >
-            <h1 className="text-2xl font-black text-[var(--color-text-primary)] mb-1">{title}</h1>
+            <h1 className="text-2xl tracking-tight font-bold text-[var(--color-text-primary)] mb-1">{title}</h1>
             {subtitle && <p className="text-[var(--color-text-secondary)] text-sm mb-6">{subtitle}</p>}
             {children}
           </motion.div>
@@ -100,9 +82,7 @@ export function Login() {
           leftIcon={<Lock size={16} />}
           value={form.password} onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
         />
-        <div className="flex justify-end">
-          <Link to="#" className="text-sm text-[var(--color-primary)] hover:underline font-medium">Forgot password?</Link>
-        </div>
+
         <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
           <Button type="submit" isLoading={loading} className="w-full h-11 mt-2 shadow-lg shadow-blue-500/10 hover:shadow-xl hover:shadow-blue-500/20 transition-all duration-300" rightIcon={<ArrowRight size={16} />}>
             Sign In
@@ -208,7 +188,7 @@ export function OTP() {
               whileFocus={{ scale: 1.05, borderColor: 'var(--color-primary)' }}
               onChange={e => handleChange(e.target.value, i)}
               onKeyDown={e => handleKeyDown(e, i)}
-              className="w-12 h-14 text-center text-2xl font-black rounded-xl border-2 border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all font-data shadow-sm"
+              className="w-12 h-14 text-center text-2xl tracking-tight font-bold rounded-xl border-2 border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20 transition-all font-data shadow-sm"
             />
           ))}
         </div>

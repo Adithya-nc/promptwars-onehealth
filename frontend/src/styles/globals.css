@@ -1,5 +1,40 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+}
+.oh-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .32em;
+  font: 800 1.5rem/1.2 Manrope, sans-serif;
+  letter-spacing: -.055em;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+.oh-brand img { width: 1.55em; height: 1.55em; }
+.oh-brand > span > span { color: #165cf6; }
+.oh-brand small {
+  padding: 4px 6px;
+  font: 700 11px/1 Inter, sans-serif;
+  letter-spacing: .01em;
+  border-radius: 6px;
+  color: #1547b8;
+  background: #e4edff;
+}
+[data-theme="dark"] .oh-brand > span > span { color: #82b2ff; }
 
 /* ============================================================
    oneHealth Design System — v1.0
@@ -91,7 +126,7 @@
   --color-border-strong: #CBD5E1;
   --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
-  --color-text-muted: #94a3b8;
+  --color-text-muted: #61728b;
   --color-text-on-primary: #FFFFFF;
 
   /* Legacy token support */
@@ -162,7 +197,7 @@
   --color-border-strong: #334155;
   --color-text-primary: #f1f5f9;
   --color-text-secondary: #94a3b8;
-  --color-text-muted: #475569;
+  --color-text-muted: #a1afc2;
   --color-light: #0b1120;
   --color-dark: #f1f5f9;
   --shadow-subtle: 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -373,3 +408,22 @@
     }
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+@layer components {
+  .oh-panel {
+    position: relative;
+    padding: 1.5rem;
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+    background-color: var(--color-surface);
+    box-shadow: 0 8px 30px rgb(22 55 100 / 6%);
+  }
+}
+
+.oh-brand.on-blue, .oh-brand.on-blue > span > span { color: white; }
+.oh-brand.on-blue img { background: white; border-radius: .4em; padding: .15em; }
+body:has(.portal-menu[open]) { overflow: hidden; }

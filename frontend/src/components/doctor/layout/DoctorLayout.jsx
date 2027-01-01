@@ -1,23 +1,14 @@
-import React from 'react'
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  LayoutDashboard, 
-  Users, 
-  Stethoscope, 
-  BarChart3, 
-  Settings,
-  Bell,
-  Search,
-  Moon,
-  Sun,
-  LogOut,
-  Menu,
-  X
+import { useRef } from 'react'
+import { Link, Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import {
+  LayoutDashboard, Users, Stethoscope, BarChart3, Settings, Search, LogOut, Menu, X,
 } from 'lucide-react'
 import { useAuthStore } from '../../../store/authStore'
-import { useUIStore } from '../../../store/uiStore'
 import { HealthcareBackground } from '../../layout/HealthcareBackground'
+import { ThemeToggle } from '../../layout/ThemeToggle'
+import { Avatar } from '../../ui'
+import Brand from '../../ui/Brand'
 
 const NAV_LINKS = [
   { name: 'Dashboard', path: '/doctor/dashboard', icon: LayoutDashboard },
@@ -27,177 +18,82 @@ const NAV_LINKS = [
   { name: 'Profile', path: '/doctor/profile', icon: Settings },
 ]
 
-export function DoctorLayout() {
+function DoctorNavigation({ close }) {
   const navigate = useNavigate()
-  const location = useLocation()
   const { user, logout } = useAuthStore()
-  const { theme, toggleTheme } = useUIStore()
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false)
+  return (
+    <>
+      <div className="flex items-center justify-between px-5 h-16 shrink-0 border-b border-[var(--color-border)]">
+        <Link to="/doctor/dashboard" onClick={close}><Brand pro /></Link>
+        {close && <button onClick={close} className="p-2" aria-label="Close doctor menu"><X size={20} /></button>}
+      </div>
+      <nav aria-label="Doctor tools" className="flex-1 p-4 space-y-1 overflow-y-auto">
+        {NAV_LINKS.map(({ name, path, icon: Icon }) => (
+          <NavLink
+            key={path}
+            to={path}
+            onClick={close}
+            className={({ isActive }) => `flex items-center gap-3 px-3 py-3 text-sm rounded-xl transition-colors ${isActive
+              ? 'bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold'
+              : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-2)]'}`}
+          >
+            <Icon size={19} />{name}
+          </NavLink>
+        ))}
+        {close && <div className="inline-flex p-2"><ThemeToggle /></div>}
+      </nav>
+      <div className="p-4 border-t border-[var(--color-border)]">
+        <div className="flex items-center gap-3 mb-4">
+          <Avatar src={user?.avatar} name={user?.name || 'Doctor'} />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold truncate">{user?.name || 'Doctor'}</p>
+            <p className="text-xs text-[var(--color-text-muted)] truncate">
+              {user?.doctor_profile?.specialisation || user?.specialization || 'Clinical practice'}
+            </p>
+          </div>
+        </div>
+        <button onClick={() => { logout(); navigate('/doctor/login') }}
+          className="w-full flex items-center justify-center gap-2 py-2.5 text-sm font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 rounded-xl">
+          <LogOut size={16} /> Sign Out
+        </button>
+      </div>
+    </>
+  )
+}
 
-  const handleLogout = () => {
-    logout()
-    navigate('/doctor/login')
-  }
-
-  // Get current page title based on route
-  const currentTitle = NAV_LINKS.find(link => location.pathname.startsWith(link.path))?.name || 'Portal'
+export function DoctorLayout() {
+  const menu = useRef(null)
+  const { pathname } = useLocation()
+  const title = NAV_LINKS.find(link => pathname.startsWith(link.path))?.name || 'Portal'
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col md:flex-row transition-colors duration-300 relative overflow-hidden">
-      {/* Clinical Doctor Portal Healthcare Themed Background */}
+    <div className="h-dvh flex relative overflow-hidden">
       <HealthcareBackground variant="doctor" />
-      
-      {/* Mobile Header */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50">
-        <div className="flex items-center gap-2 text-blue-600 dark:text-blue-500 font-bold text-xl">
-          <Stethoscope className="w-6 h-6" />
-          <span>oneHealth Pro</span>
-        </div>
-        <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="p-2 rounded-md bg-slate-100 dark:bg-slate-800">
-          {isMobileMenuOpen ? <X className="w-5 h-5 text-slate-700 dark:text-slate-300" /> : <Menu className="w-5 h-5 text-slate-700 dark:text-slate-300" />}
-        </button>
-      </header>
-
-      {/* Sidebar Navigation */}
-      <AnimatePresence>
-        {(isMobileMenuOpen || window.innerWidth >= 768) && (
-          <motion.aside
-            initial={{ x: -300, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -300, opacity: 0 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className={`fixed md:sticky top-0 left-0 h-screen w-72 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col z-40 shadow-xl md:shadow-none
-              ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'} transition-transform duration-300`}
-          >
-            {/* Logo area */}
-            <div className="hidden md:flex items-center gap-3 px-6 h-20 border-b border-slate-100 dark:border-slate-800 text-blue-600 dark:text-blue-500 font-bold text-2xl tracking-tight">
-              <div className="p-2 bg-blue-50 dark:bg-blue-500/10 rounded-xl">
-                <Stethoscope className="w-7 h-7" />
-              </div>
-              oneHealth Pro
-            </div>
-
-            {/* Nav Links */}
-            <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto">
-              <div className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-4 px-3">
-                Main Menu
-              </div>
-              {NAV_LINKS.map((link) => {
-                const isActive = location.pathname.startsWith(link.path)
-                return (
-                  <NavLink
-                    key={link.name}
-                    to={link.path}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 group relative
-                      ${isActive 
-                        ? 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-medium' 
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200'
-                      }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="active-indicator"
-                        className="absolute left-0 top-2 bottom-2 w-1 bg-blue-600 dark:bg-blue-500 rounded-r-full"
-                        initial={false}
-                        transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                      />
-                    )}
-                    <link.icon className={`w-5 h-5 transition-colors ${isActive ? 'text-blue-600 dark:text-blue-400' : 'group-hover:text-slate-900 dark:group-hover:text-slate-200'}`} />
-                    {link.name}
-                  </NavLink>
-                )
-              })}
-            </nav>
-
-            {/* User Profile / Logout */}
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3 px-2 mb-4">
-                <img 
-                  src={user?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(user?.name || 'Doctor')}&background=0D8ABC&color=fff`} 
-                  alt="Doctor Avatar" 
-                  className="w-10 h-10 rounded-full border-2 border-white dark:border-slate-800 shadow-sm"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                    {user?.name ? (user.name.toLowerCase().startsWith('dr') ? user.name : `Dr. ${user.name}`) : "Dr. Practitioner"}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                    {user?.doctor_profile?.specialisation || user?.specialization || "Clinical Practice"}
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-500/10 hover:bg-red-100 dark:hover:bg-red-500/20 rounded-xl transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                Sign Out
-              </button>
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
-
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden relative">
-        
-        {/* Top Header */}
-        <header className="hidden md:flex h-20 items-center justify-between px-8 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{currentTitle}</h1>
-            <div className="text-sm text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
-              <span>oneHealth Pro</span>
-              <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600"></span>
-              <span>{currentTitle}</span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {/* Search */}
-            <div className="relative hidden lg:block">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input 
-                type="text" 
-                placeholder="Search patient, ID..." 
-                className="pl-10 pr-4 py-2 rounded-full bg-slate-100 dark:bg-slate-800 border-transparent focus:bg-white dark:focus:bg-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-900 outline-none text-sm w-64 transition-all"
-              />
-            </div>
-
-            {/* Notifications */}
-            <button className="relative p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 border-2 border-white dark:border-slate-800 rounded-full"></span>
-            </button>
-
-            {/* Theme Toggle */}
-            <button 
-              onClick={toggleTheme}
-              className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </button>
-          </div>
+      <aside className="relative hidden md:flex flex-col w-64 shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)]">
+        <DoctorNavigation />
+      </aside>
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        <header className="flex h-16 shrink-0 items-center gap-3 px-4 md:px-7 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+          <button onClick={() => menu.current.showModal()} aria-haspopup="dialog" aria-label="Open doctor menu" className="md:hidden p-2 -ml-2">
+            <Menu size={21} />
+          </button>
+          <dialog ref={menu} className="portal-menu m-auto w-[92vw] max-w-sm max-h-[88dvh] bg-[var(--color-surface)] text-[var(--color-text-primary)] rounded-2xl backdrop:bg-slate-950/50"
+            aria-label="Doctor menu" onClick={event => { if (event.target === event.currentTarget) menu.current.close() }}>
+            <DoctorNavigation close={() => menu.current.close()} />
+          </dialog>
+          <h1 className="flex-1 font-bold tracking-tight text-lg">{title}</h1>
+          <Link to="/doctor/patients" aria-label="Find patients" className="flex items-center gap-2 bg-blue-50 text-blue-700 dark:text-blue-300 dark:bg-blue-500/15 rounded-xl p-2.5 text-sm font-semibold">
+            <Search size={17} /><span className="hidden sm:inline">Find patients</span>
+          </Link>
+          <div className="hidden md:block"><ThemeToggle /></div>
         </header>
-
-        {/* Page Content with Transition */}
-        <div className="flex-1 overflow-y-auto p-4 md:p-8 bg-transparent relative">
-          
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, scale: 0.98, filter: 'blur(8px)', y: 15 }}
-              animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', y: 0 }}
-              exit={{ opacity: 0, scale: 0.98, filter: 'blur(8px)', y: -15 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-              className="h-full max-w-7xl mx-auto relative z-10"
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </main>
-      
+        <main key={pathname} className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8">
+          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16 }} className="max-w-7xl mx-auto">
+            <Outlet />
+          </motion.div>
+        </main>
+      </div>
     </div>
   )
 }

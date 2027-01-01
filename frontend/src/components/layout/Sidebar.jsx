@@ -1,11 +1,12 @@
-import React from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useRef } from 'react'
+import Brand from '../ui/Brand'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, BookHeart, Stethoscope, FileSearch,
   Pill, Activity, BarChart3, FileText, Settings,
-  UserCog, ShieldCheck, ChevronLeft, ChevronRight,
-  AlertTriangle, HeartPulse, LogOut
+  ShieldCheck, ChevronLeft, ChevronRight,
+  AlertTriangle, Menu, X, LogOut
 } from 'lucide-react'
 import { useUIStore } from '../../store/uiStore'
 import { useAuthStore } from '../../store/authStore'
@@ -41,7 +42,7 @@ function NavItem({ item, collapsed }) {
       className={({ isActive }) => cn(
         'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group relative',
         isActive
-          ? 'bg-[var(--color-primary)] text-white shadow-sm'
+          ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 font-semibold'
           : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text-primary)]',
         collapsed && 'justify-center px-0'
       )}
@@ -89,27 +90,12 @@ export function Sidebar() {
       transition={{ duration: 0.25, ease: 'easeInOut' }}
       className="hidden md:flex flex-col h-screen sticky top-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden flex-shrink-0 z-30"
     >
-      {/* Logo */}
-      <div className={cn('flex items-center gap-3 p-4 border-b border-[var(--color-border)] h-16', collapsed && 'justify-center')}>
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-purple-600 flex items-center justify-center flex-shrink-0" aria-hidden="true">
-          <HeartPulse size={18} className="text-white" />
-        </div>
-        <AnimatePresence>
-          {!collapsed && (
-            <motion.span
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="font-bold text-lg text-[var(--color-text-primary)] tracking-tight"
-            >
-              oneHealth
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </div>
+      <Link to="/dashboard" aria-label="OneHealth dashboard" className={cn('flex items-center h-16 shrink-0 border-b border-[var(--color-border)]', collapsed ? 'justify-center' : 'px-5')}>
+        <Brand compact={collapsed} />
+      </Link>
 
       {/* Navigation */}
-      <nav aria-label="Patient links" className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav aria-label="Patient links" className="flex-1 overflow-y-auto p-3 pt-5 space-y-1">
         {PATIENT_NAV.map(item => (
           <NavItem key={item.path} item={item} collapsed={collapsed} />
         ))}
@@ -122,7 +108,7 @@ export function Sidebar() {
           aria-label="Emergency guidance and contacts"
           className={cn(
             'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
-            'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200',
+            'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-300',
             collapsed && 'justify-center px-0'
           )}
         >
@@ -136,7 +122,7 @@ export function Sidebar() {
           className={({ isActive }) => cn(
             'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150',
             isActive
-              ? 'bg-[var(--color-primary)] text-white shadow-sm'
+              ? 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300 font-semibold'
               : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-2)]',
             collapsed && 'justify-center px-0'
           )}
@@ -171,10 +157,35 @@ export function Sidebar() {
   )
 }
 
+export function PatientMenu() {
+  const menu = useRef(null)
+  const close = () => menu.current.close()
+  return (
+    <>
+      <button className="md:hidden p-2 -ml-2" aria-label="Open patient menu" aria-haspopup="dialog" onClick={() => menu.current.showModal()}>
+        <Menu size={21} />
+      </button>
+      <dialog ref={menu} aria-label="Patient menu" className="portal-menu m-auto w-[92vw] max-w-sm max-h-[88dvh] bg-[var(--color-surface)] text-[var(--color-text-primary)] rounded-2xl backdrop:bg-slate-950/50"
+        onClick={event => { if (event.target === event.currentTarget) close() }}>
+        <div className="p-4">
+          <div className="flex justify-between items-center mb-3 px-2">
+            <Brand />
+            <button onClick={close} className="p-2" aria-label="Close patient menu"><X size={20} /></button>
+          </div>
+          <nav aria-label="All patient tools" onClick={event => { if (event.target.closest('a')) close() }}>
+            {PATIENT_NAV.map(item => <NavItem key={item.path} item={item} />)}
+            <NavItem item={{ path: '/settings', label: 'Settings', icon: Settings }} />
+          </nav>
+        </div>
+      </dialog>
+    </>
+  )
+}
+
 // Mobile bottom navigation
 export function BottomNav() {
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--color-surface)] border-t border-[var(--color-border)] px-2 pb-safe">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--color-surface)] border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)]">
       <div className="flex items-center justify-around h-16">
         {BOTTOM_NAV.map(item => {
           const Icon = item.icon
@@ -184,20 +195,16 @@ export function BottomNav() {
               to={item.path}
               end={item.path === '/dashboard'}
               className={({ isActive }) => cn(
-                'flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl transition-all duration-150 text-xs font-medium min-w-0',
+                'flex flex-1 flex-col items-center gap-1 py-1.5 rounded-xl transition-colors text-[11px] font-medium min-w-0',
                 item.danger
-                  ? isActive ? 'text-red-600' : 'text-red-400 hover:text-red-600'
+                  ? isActive ? 'text-red-600' : 'text-red-600 dark:text-red-400'
                   : isActive
-                    ? 'text-[var(--color-primary)]'
+                    ? 'text-blue-700 dark:text-blue-300'
                     : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
               )}
             >
-              {({ isActive }) => (
-                <>
-                  <Icon size={20} />
-                  <span>{item.label}</span>
-                </>
-              )}
+              <Icon size={20} />
+              <span>{item.label}</span>
             </NavLink>
           )
         })}

@@ -1,48 +1,19 @@
-import React, { useState, useRef, useEffect } from 'react'
+import { ThemeToggle } from './ThemeToggle'
+import { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Bell, Sun, Moon, Monitor, AlertTriangle, LogOut,
+  Bell, AlertTriangle, LogOut,
   Check, Pill, FileText, UserCheck, Settings2, X, BellOff, Copy
 } from 'lucide-react'
-import { useUIStore, applyTheme } from '../../store/uiStore'
+import { useUIStore } from '../../store/uiStore'
 import { useUserStore } from '../../store/userStore'
 import { useAuthStore } from '../../store/authStore'
-import { useNotificationStore, NOTIFICATION_ICONS } from '../../store/notificationStore'
+import { useNotificationStore } from '../../store/notificationStore'
 import { Avatar } from '../ui/index'
-import { Button } from '../ui/Button'
+import { PatientMenu } from './Sidebar'
 import { cn } from '../../utils/formatters'
 import { formatRelative } from '../../utils/formatters'
-
-function ThemeToggle() {
-  const theme = useUIStore(s => s.theme)
-  const setTheme = useUIStore(s => s.setTheme)
-  const themes = [
-    { id: 'light',  icon: <Sun size={14} /> },
-    { id: 'dark',   icon: <Moon size={14} /> },
-    { id: 'system', icon: <Monitor size={14} /> },
-  ]
-  return (
-    <div className="flex items-center gap-0.5 p-1 rounded-lg bg-[var(--color-surface-2)] border border-[var(--color-border)]">
-      {themes.map(t => (
-        <button
-          key={t.id}
-          onClick={() => setTheme(t.id)}
-          title={t.id}
-          aria-label={`Switch to ${t.id} theme`}
-          className={cn(
-            'p-1.5 rounded-md transition-all',
-            theme === t.id
-              ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm'
-              : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
-          )}
-        >
-          {t.icon}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 const NOTIF_TYPE_ICON = {
   medication:  <Pill size={14} />,
@@ -88,10 +59,10 @@ function NotificationPanel({ onClose }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.96 }}
       transition={{ duration: 0.18 }}
-      className="absolute right-0 top-full mt-2 w-[360px] max-h-[520px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-2xl overflow-hidden z-50 flex flex-col"
+      className="absolute inset-x-2 sm:left-auto sm:right-0 top-full mt-2 sm:w-[360px] max-h-[min(520px,calc(100dvh-9rem))] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-2xl overflow-hidden z-50 flex flex-col"
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface-2)]/50">
+      <div className="flex items-center justify-between flex-wrap gap-1 px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface-2)]/50">
         <div className="flex items-center gap-2">
           <Bell size={15} className="text-[var(--color-primary)]" />
           <span className="text-sm font-bold text-[var(--color-text-primary)]">Notifications</span>
@@ -217,17 +188,26 @@ export function Header({ title, subtitle }) {
       }
     }
     document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
+    const escape = e => { if (e.key === 'Escape') setNotifOpen(false) }
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', handler)
+      document.removeEventListener('keydown', escape)
+    }
   }, [notifOpen])
 
-  const patientId = profile?.patient_id || 'OH-P-AAAB2C3'
+  const accountId = useAuthStore(s => s.user?.patient_id)
+  const patientId = profile?.patient_id || accountId
   const [copiedHeaderId, setCopiedHeaderId] = useState(false)
 
-  const handleCopyHeaderId = (e) => {
-    e.stopPropagation()
-    navigator.clipboard.writeText(patientId)
-    setCopiedHeaderId(true)
-    setTimeout(() => setCopiedHeaderId(false), 2000)
+  const handleCopyHeaderId = async () => {
+    try {
+      await navigator.clipboard.writeText(patientId)
+      setCopiedHeaderId(true)
+      setTimeout(() => setCopiedHeaderId(false), 2000)
+    } catch {
+      useUIStore.getState().addToast({ type: 'error', message: 'Could not copy your ID. Please select it and copy it manually.' })
+    }
   }
 
   const handleLogout = () => {
@@ -241,12 +221,13 @@ export function Header({ title, subtitle }) {
                   : 'bg-red-50 border-red-200 dark:bg-red-500/10 dark:border-red-500/20'
 
   return (
-    <header className="sticky top-0 z-20 h-16 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 backdrop-blur-sm flex items-center px-4 sm:px-6 gap-4">
+    <header className="sticky top-0 z-20 h-16 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 backdrop-blur-sm flex items-center px-3 sm:px-6 gap-1 sm:gap-4">
+      <PatientMenu />
       {/* Page Title */}
       <div className="flex-1 min-w-0">
         {title && (
           <div>
-            <h1 className="text-base font-semibold text-[var(--color-text-primary)] truncate">{title}</h1>
+            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--color-text-primary)] truncate">{title}</h1>
             {subtitle && <p className="text-xs text-[var(--color-text-muted)] truncate">{subtitle}</p>}
           </div>
         )}
@@ -255,24 +236,24 @@ export function Header({ title, subtitle }) {
       {/* Actions */}
       <div className="flex items-center gap-2 flex-shrink-0">
         {/* Patient ID Quick Copy Badge */}
-        <button
+        {patientId && <button
           onClick={handleCopyHeaderId}
           title="Click to copy your unique Patient ID"
           aria-label="Copy Patient ID"
-          className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-500/20 text-xs font-mono font-bold transition-all cursor-pointer group shadow-sm"
+          className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-500/20 text-xs font-mono font-bold transition-all cursor-pointer group shadow-sm"
         >
           <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase font-sans font-semibold">ID:</span>
-          <span>{patientId}</span>
+          <span className="select-text">{patientId}</span>
           {copiedHeaderId ? (
             <Check size={11} className="text-emerald-500" />
           ) : (
             <Copy size={11} className="text-blue-500 group-hover:scale-110 transition-transform opacity-70 group-hover:opacity-100" />
           )}
-        </button>
+        </button>}
 
         {/* Health Score Pill */}
         {score > 0 && (
-          <div className={cn('hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full border', scoreBg)}>
+          <div className={cn('hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full border', scoreBg)}>
             <div
               className="w-2 h-2 rounded-full"
               style={{ backgroundColor: score >= 70 ? '#0E9F6E' : score >= 40 ? '#d97706' : '#E02424' }}
@@ -282,18 +263,15 @@ export function Header({ title, subtitle }) {
         )}
 
         {/* Emergency button */}
-        <Link to="/emergency">
-          <Button variant="destructive" size="sm" className="hidden sm:flex gap-1.5">
-            <AlertTriangle size={14} />
-            Emergency
-          </Button>
+        <Link to="/emergency" className="hidden lg:inline-flex items-center gap-1.5 text-sm font-semibold px-3 py-2 rounded-lg text-red-700 bg-red-50 hover:bg-red-100 dark:text-red-300 dark:bg-red-500/10">
+          <AlertTriangle size={15} /> Emergency
         </Link>
 
         {/* Theme Toggle */}
-        <ThemeToggle />
+        <div className="hidden md:block"><ThemeToggle /></div>
 
         {/* Notifications */}
-        <div ref={notifRef} className="relative">
+        <div ref={notifRef} className="sm:relative">
           <button
             onClick={() => setNotifOpen(v => !v)}
             className="relative p-2 rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-2)] transition-colors"

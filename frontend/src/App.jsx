@@ -1,37 +1,38 @@
-import { Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { useAuthStore } from './store/authStore'
 import { useUIStore, applyTheme } from './store/uiStore'
-import { AppShell } from './components/layout/AppShell'
 import { Spinner } from './components/ui/index'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
-
-// Pages
 import Landing from './pages/Landing'
-import { Login, Register, OTP } from './pages/Auth'
-import Onboarding from './pages/Onboarding'
-import Dashboard from './components/dashboard/Dashboard'
-import Passport from './components/passport/Passport'
-import SymptomAnalyzer from './components/symptom/SymptomAnalyzer'
-import Emergency from './components/emergency/Emergency'
-import ReportAnalyzer from './components/reports/ReportAnalyzer'
-import Medications from './components/medications/Medications'
-import FeedbackAnalytics from './components/dashboard/FeedbackAnalytics'
-import HealthReportGenerator from './components/dashboard/HealthReportGenerator'
-import Settings from './pages/Settings'
-import RiskPrediction from './pages/RiskPrediction'
-import DoctorAccess from './pages/DoctorAccess'
+
+const AppShell = lazy(() => import('./components/layout/AppShell').then(module => ({ default: module.AppShell })))
+const DoctorLayout = lazy(() => import('./components/doctor/layout/DoctorLayout').then(module => ({ default: module.DoctorLayout })))
+const Login = lazy(() => import('./pages/Auth').then(module => ({ default: module.Login })))
+const Register = lazy(() => import('./pages/Auth').then(module => ({ default: module.Register })))
+const OTP = lazy(() => import('./pages/Auth').then(module => ({ default: module.OTP })))
+const Onboarding = lazy(() => import('./pages/Onboarding'))
+const Dashboard = lazy(() => import('./components/dashboard/Dashboard'))
+const Passport = lazy(() => import('./components/passport/Passport'))
+const SymptomAnalyzer = lazy(() => import('./components/symptom/SymptomAnalyzer'))
+const Emergency = lazy(() => import('./components/emergency/Emergency'))
+const ReportAnalyzer = lazy(() => import('./components/reports/ReportAnalyzer'))
+const Medications = lazy(() => import('./components/medications/Medications'))
+const FeedbackAnalytics = lazy(() => import('./components/dashboard/FeedbackAnalytics'))
+const HealthReportGenerator = lazy(() => import('./components/dashboard/HealthReportGenerator'))
+const Settings = lazy(() => import('./pages/Settings'))
+const RiskPrediction = lazy(() => import('./pages/RiskPrediction'))
+const DoctorAccess = lazy(() => import('./pages/DoctorAccess'))
 
 // Doctor Portal
-import { DoctorLayout } from './components/doctor/layout/DoctorLayout'
-import { DoctorLogin } from './pages/doctor/auth/DoctorLogin'
-import { DoctorRegister } from './pages/doctor/auth/DoctorRegister'
-import { Dashboard as DoctorDashboard } from './pages/doctor/Dashboard'
-import { PatientDirectory } from './pages/doctor/PatientDirectory'
-import { PatientPassport as DoctorPatientPassport } from './pages/doctor/PatientPassport'
-import { ActiveConsultation } from './pages/doctor/ActiveConsultation'
-import { Analytics as DoctorAnalytics } from './pages/doctor/Analytics'
-import { Profile as DoctorProfile } from './pages/doctor/Profile'
+const DoctorLogin = lazy(() => import('./pages/doctor/auth/DoctorLogin').then(module => ({ default: module.DoctorLogin })))
+const DoctorRegister = lazy(() => import('./pages/doctor/auth/DoctorRegister').then(module => ({ default: module.DoctorRegister })))
+const DoctorDashboard = lazy(() => import('./pages/doctor/Dashboard').then(module => ({ default: module.Dashboard })))
+const PatientDirectory = lazy(() => import('./pages/doctor/PatientDirectory').then(module => ({ default: module.PatientDirectory })))
+const DoctorPatientPassport = lazy(() => import('./pages/doctor/PatientPassport').then(module => ({ default: module.PatientPassport })))
+const ActiveConsultation = lazy(() => import('./pages/doctor/ActiveConsultation').then(module => ({ default: module.ActiveConsultation })))
+const DoctorAnalytics = lazy(() => import('./pages/doctor/Analytics').then(module => ({ default: module.Analytics })))
+const DoctorProfile = lazy(() => import('./pages/doctor/Profile').then(module => ({ default: module.Profile })))
 
 function PageLoader() {
   return (
@@ -57,6 +58,11 @@ export default function App() {
 
   useEffect(() => {
     applyTheme(theme)
+    if (theme !== 'system') return
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const update = () => applyTheme('system')
+    media?.addEventListener?.('change', update)
+    return () => media?.removeEventListener?.('change', update)
   }, [theme])
 
   return (

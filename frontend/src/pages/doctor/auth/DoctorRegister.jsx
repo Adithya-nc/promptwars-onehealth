@@ -1,7 +1,8 @@
+import Brand from '../../../components/ui/Brand'
 import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Stethoscope, ArrowRight, ArrowLeft, Upload, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, ArrowLeft, Upload, CheckCircle2 } from 'lucide-react'
 import { Button, Input, GlassCard } from '../../../components/ui'
 import { useAuthStore } from '../../../store/authStore'
 import doctorService from '../../../services/doctorService'
@@ -82,19 +83,13 @@ export function DoctorRegister() {
       <div className="max-w-3xl w-full relative z-10">
         <GlassCard className="overflow-hidden border border-white/20 dark:border-white/5 p-0">
           {/* Header */}
-          <div className="bg-slate-900 px-8 py-10 text-white relative overflow-hidden">
+          <div className="bg-slate-900 px-5 py-7 sm:px-8 sm:py-10 text-white relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500 rounded-full blur-3xl opacity-20 translate-x-1/2 -translate-y-1/2" />
             
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <Link to="/" className="absolute top-0 right-0 text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1 transition-colors z-20">
-                ← Home
-              </Link>
               <div>
-                <div className="flex items-center gap-2 font-bold text-xl mb-4 text-blue-400">
-                  <Stethoscope className="w-6 h-6 animate-pulse" />
-                  oneHealth Pro
-                </div>
-                <h1 className="text-3xl font-black">Join the network</h1>
+                <Link to="/" className="inline-flex mb-5"><Brand pro inverse /></Link>
+                <h1 className="text-2xl text-white font-bold">Doctor registration</h1>
                 <p className="text-slate-400 text-sm mt-1">Create your professional doctor account.</p>
               </div>
               

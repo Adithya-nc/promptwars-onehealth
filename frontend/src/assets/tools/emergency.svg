@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <linearGradient id="bag" x1=".25" x2=".8" y2="1">
+      <stop stop-color="#FFB6AD"/><stop offset=".16" stop-color="#FF827E"/><stop offset=".64" stop-color="#F94A5E"/><stop offset="1" stop-color="#E31C4A"/>
+    </linearGradient>
+    <linearGradient id="side" x2="0" y2="1"><stop stop-color="#FF8180"/><stop offset=".8" stop-color="#C71839"/><stop offset="1" stop-color="#AB1035"/></linearGradient>
+  </defs>
+  <g transform="rotate(-10 40 40)">
+    <path d="M27 25V15a6 6 0 0 1 6-6h13a6 6 0 0 1 6 6v10" stroke="#C52D46" stroke-width="8"/>
+    <path d="M25 25V15q0-6 6-6h13q6 0 6 6v10" stroke="#FF7279" stroke-width="6"/>
+    <rect x="9" y="21" width="66" height="50" rx="11" fill="url(#side)"/>
+    <rect x="5" y="19" width="62" height="49" rx="11" fill="url(#bag)" stroke="#FF6170"/>
+    <path d="M9 38v-7q0-8 9-8h32" stroke="#FFCDC2" stroke-opacity=".75" stroke-width="2" stroke-linecap="round"/>
+    <path d="M36 35v21M25.5 45.5h21" stroke="#C21B49" stroke-linecap="round" stroke-width="10"/>
+    <path d="M36 33v21M25.5 43.5h21" stroke="white" stroke-linecap="round" stroke-width="9"/>
+  </g>
+</svg>

@@ -1,3 +1,4 @@
+import PortalHeading from '../layout/PortalHeading'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Sparkles, ThumbsUp, ThumbsDown, TrendingUp, Star, BarChart3, Award, StarHalf
@@ -209,15 +210,7 @@ export default function FeedbackAnalytics() {
 
   return (
     <div className="page-container py-6 space-y-6 relative z-10">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black text-[var(--color-text-primary)]">Rate Your Healthcare Experience</h1>
-          <p className="text-[var(--color-text-secondary)] mt-1.5 text-sm">
-            Help us improve healthcare quality by sharing your experience.
-          </p>
-        </div>
-
+      <PortalHeading icon={Star} title="Visit feedback" description="Try a sample visit survey and explore example patient feedback.">
         {/* Tab Selector */}
         <div className="flex gap-1.5 p-1 bg-[var(--color-surface-2)] rounded-2xl w-fit border border-[var(--color-border)]">
           <button
@@ -243,7 +236,7 @@ export default function FeedbackAnalytics() {
             Analytics Insights
           </button>
         </div>
-      </div>
+      </PortalHeading>
 
       <AnimatePresence mode="wait">
         {activeTab === 'survey' ? (

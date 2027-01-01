@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import PortalHeading from '../layout/PortalHeading'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Search, CheckCircle2, XCircle, Shield, UserCheck,
-  Clock, Stethoscope, Building, AlertTriangle, RefreshCw,
-  Copy, Check, ChevronRight, ShieldOff, Plus
+  Search, CheckCircle2, Shield, Stethoscope, AlertTriangle, RefreshCw, ShieldOff, Plus
 } from 'lucide-react'
-import { GlassCard, Button, Badge } from '../ui'
+import { GlassCard, Button } from '../ui'
 import consentService from '../../services/consentService'
 
 /**
@@ -16,7 +15,7 @@ import consentService from '../../services/consentService'
 export function PatientDoctorAccess() {
   const [tab, setTab] = useState('active') // 'active' | 'find'
   const [consents, setConsents] = useState([])
-  const [consentsLoading, setConsentsLoading] = useState(false)
+  const [consentsLoading, setConsentsLoading] = useState(true)
   const [consentsError, setConsentsError] = useState(null)
 
   // Doctor search state
@@ -32,57 +31,53 @@ export function PatientDoctorAccess() {
   // Revoke confirmation
   const [revokeTarget, setRevokeTarget] = useState(null)
 
-  const loadConsents = useCallback(async () => {
-    setConsentsLoading(true)
-    setConsentsError(null)
-    try {
-      const data = await consentService.getMyConsents()
-      setConsents(data.consents || [])
-    } catch (err) {
-      setConsentsError('Failed to load your doctor connections.')
-    } finally {
-      setConsentsLoading(false)
-    }
-  }, [])
+  const loadConsents = useCallback(() => (
+    consentService.getMyConsents()
+      .then(data => {
+        setConsentsError(null)
+        setConsents(data.consents || [])
+      })
+      .catch(() => setConsentsError('Failed to load your doctor connections.'))
+      .finally(() => setConsentsLoading(false))
+  ), [])
 
   useEffect(() => {
     loadConsents()
   }, [loadConsents])
 
-  const loadInitialDoctors = useCallback(async () => {
-    setSearchLoading(true)
-    try {
-      const data = await consentService.searchDoctors(searchQuery.trim())
-      setSearchResults(data.doctors || [])
-      setSearchDone(true)
-    } catch {
-      setSearchResults([])
-      setSearchDone(true)
-    } finally {
-      setSearchLoading(false)
-    }
-  }, [searchQuery])
+  const searchVersion = useRef(0)
+  const searchTimer = useRef(null)
+  const [searchError, setSearchError] = useState(false)
 
-  useEffect(() => {
-    if (tab === 'find') {
-      loadInitialDoctors()
-    }
-  }, [tab, loadInitialDoctors])
-
-  const handleSearch = async (e) => {
-    e?.preventDefault()
+  const searchDoctors = useCallback(async (query, version) => {
     setSearchLoading(true)
     setSearchDone(false)
+    setSearchError(false)
     try {
-      const data = await consentService.searchDoctors(searchQuery.trim())
-      setSearchResults(data.doctors || [])
-      setSearchDone(true)
+      const data = await consentService.searchDoctors(query.trim())
+      if (version === searchVersion.current) setSearchResults(data.doctors || [])
     } catch {
-      setSearchResults([])
-      setSearchDone(true)
+      if (version === searchVersion.current) setSearchError(true)
     } finally {
-      setSearchLoading(false)
+      if (version === searchVersion.current) {
+        setSearchDone(true)
+        setSearchLoading(false)
+      }
     }
+  }, [])
+
+  useEffect(() => {
+    const version = ++searchVersion.current
+    if (tab !== 'find') return
+    const timer = setTimeout(() => searchDoctors(searchQuery, version), 250)
+    searchTimer.current = timer
+    return () => clearTimeout(timer)
+  }, [tab, searchQuery, searchDoctors])
+
+  const handleSearch = e => {
+    e.preventDefault()
+    clearTimeout(searchTimer.current)
+    searchDoctors(searchQuery, ++searchVersion.current)
   }
 
   const handleGrantConsent = async (doctorUid, doctorName) => {
@@ -137,29 +132,21 @@ export function PatientDoctorAccess() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <GlassCard className="p-6">
-        <div className="flex items-center gap-3 mb-1">
-          <div className="p-2 bg-blue-50 dark:bg-blue-500/10 rounded-xl">
-            <Shield className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Doctor Access</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Control which doctors can view your health passport
-            </p>
-          </div>
+      <PortalHeading icon={Shield} title="Doctor access" description="Choose which doctors can view your health passport and review past access.">
           <button
-            onClick={loadConsents}
-            className="ml-auto p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-colors"
-            aria-label="Refresh"
+            disabled={consentsLoading}
+            onClick={() => {
+              setConsentsLoading(true)
+              loadConsents()
+            }}
+            className="access-refresh ml-auto p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 transition-colors"
+            aria-label="Refresh access"
           >
             <RefreshCw className={`w-4 h-4 ${consentsLoading ? 'animate-spin' : ''}`} />
           </button>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 mt-5 p-1 bg-slate-100/60 dark:bg-slate-800/40 rounded-xl">
+      </PortalHeading>
+      <GlassCard className="p-2">
+        <div className="flex flex-wrap gap-1 p-1 bg-slate-100/60 dark:bg-slate-800/40 rounded-xl">
           {tabs.map(t => (
             <button
               key={t.id}
@@ -256,7 +243,7 @@ export function PatientDoctorAccess() {
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
+                    onChange={e => { setSearchDone(false); setSearchQuery(e.target.value) }}
                     placeholder="Search by name, specialisation, or hospital..."
                     aria-label="Search doctors"
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none text-sm text-slate-900 dark:text-white"
@@ -272,12 +259,13 @@ export function PatientDoctorAccess() {
               </form>
             </GlassCard>
 
-            {searchDone && (
+            {searchDone && searchError && <p role="alert">Unable to load doctors. Please try again.</p>}
+            {searchDone && !searchError && (
               <AnimatePresence>
                 {searchResults.length === 0 ? (
                   <GlassCard className="p-8 text-center">
                     <Search className="w-8 h-8 text-slate-300 mx-auto mb-3" />
-                    <p className="text-slate-600 dark:text-slate-400 font-medium">No doctors found for "{searchQuery}"</p>
+                    <p className="text-slate-600 dark:text-slate-400 font-medium">{searchQuery ? `No doctors found for “${searchQuery}”` : 'No doctors available.'}</p>
                   </GlassCard>
                 ) : (
                   <div className="space-y-3">

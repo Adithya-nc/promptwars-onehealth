@@ -81,7 +81,11 @@ export const useDoctorStore = create((set, get) => ({
     set({ selectedPatientLoading: true, selectedPatientError: null, selectedPatient: null });
     try {
       const data = await doctorService.getPatientPassport(patientId);
-      set({ selectedPatient: data.patient || null, selectedPatientLoading: false });
+      set({
+        selectedPatient: data.patient || null,
+        selectedPatientError: data.patient ? null : 'No patient passport was returned. Try again or select another patient.',
+        selectedPatientLoading: false
+      });
     } catch (err) {
       const status = err.response?.status;
       let message;
@@ -106,7 +110,7 @@ export const useDoctorStore = create((set, get) => ({
 }));
 
 // ── Consultation Session Store ─────────────────────────────────────────────────
-export const useConsultationStore = create((set, get) => ({
+export const createConsultationStore = () => create((set, get) => ({
   activePatientId: null,   // OneHealth Patient ID (OH-P-XXXXX)
   activePatient: null,     // Full patient data object
 
@@ -148,3 +152,5 @@ export const useConsultationStore = create((set, get) => ({
     aiSummary: null,
   })
 }));
+
+export const useConsultationStore = createConsultationStore();

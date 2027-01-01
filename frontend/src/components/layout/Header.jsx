@@ -168,6 +168,7 @@ function NotificationPanel({ onClose }) {
 
 export function Header({ title, subtitle }) {
   const profile = useUserStore(s => s.profile)
+  const accountName = useAuthStore(s => s.user?.name)
   const healthMetrics = useUserStore(s => s.healthMetrics)
   const logout = useAuthStore(s => s.logout)
   const navigate = useNavigate()
@@ -221,14 +222,14 @@ export function Header({ title, subtitle }) {
                   : 'bg-red-50 border-red-200 dark:bg-red-500/10 dark:border-red-500/20'
 
   return (
-    <header className="sticky top-0 z-20 h-16 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 backdrop-blur-sm flex items-center px-3 sm:px-6 gap-1 sm:gap-4">
+    <header className="portal-bar sticky top-0 z-20 h-16 shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface)]/80 backdrop-blur-sm flex items-center px-3 sm:px-6 gap-1 sm:gap-4">
       <PatientMenu />
       {/* Page Title */}
       <div className="flex-1 min-w-0">
         {title && (
           <div>
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--color-text-primary)] truncate">{title}</h1>
-            {subtitle && <p className="text-xs text-[var(--color-text-muted)] truncate">{subtitle}</p>}
+            <div className="portal-location"><span>Patient portal</span>{title}</div>
+            {subtitle && <p className="md:hidden text-xs text-[var(--color-text-muted)] truncate">{subtitle}</p>}
           </div>
         )}
       </div>
@@ -295,7 +296,7 @@ export function Header({ title, subtitle }) {
 
         {/* Avatar / Profile link */}
         <Link to="/settings" aria-label="Profile settings">
-          <Avatar name={profile?.name || 'User'} src={profile?.profile?.photo_url} size="sm" />
+          <Avatar name={profile?.name || accountName || 'User'} src={profile?.profile?.photo_url} size="sm" />
         </Link>
 
         {/* Sign Out (Mobile) */}

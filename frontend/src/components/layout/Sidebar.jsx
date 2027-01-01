@@ -20,7 +20,7 @@ const PATIENT_NAV = [
   { path: '/reports',            label: 'Report Analyzer',  icon: FileSearch },
   { path: '/medications',        label: 'Medications',      icon: Pill },
   { path: '/risk',               label: 'Risk Prediction',  icon: Activity },
-  { path: '/feedback-analytics', label: 'Feedback AI',      icon: BarChart3 },
+  { path: '/feedback-analytics', label: 'Visit feedback',      icon: BarChart3 },
   { path: '/health-report',      label: 'AI Health Report', icon: FileText },
 ]
 
@@ -38,6 +38,7 @@ function NavItem({ item, collapsed }) {
     <NavLink
       to={item.path}
       end={item.path === '/dashboard'}
+      title={collapsed ? item.label : undefined}
       aria-label={collapsed ? item.label : undefined}
       className={({ isActive }) => cn(
         'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 group relative',
@@ -62,12 +63,6 @@ function NavItem({ item, collapsed }) {
         )}
       </AnimatePresence>
 
-      {/* Tooltip on collapsed */}
-      {collapsed && (
-        <div className="absolute left-full ml-2 px-2 py-1 rounded-md bg-[var(--color-slate-900)] text-white text-xs whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50">
-          {item.label}
-        </div>
-      )}
     </NavLink>
   )
 }
@@ -88,16 +83,21 @@ export function Sidebar() {
       aria-label="Patient portal navigation"
       animate={{ width: collapsed ? 68 : 240 }}
       transition={{ duration: 0.25, ease: 'easeInOut' }}
-      className="hidden md:flex flex-col h-screen sticky top-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden flex-shrink-0 z-30"
+      className="portal-rail hidden md:flex flex-col h-dvh sticky top-0 border-r border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden flex-shrink-0 z-30"
     >
       <Link to="/dashboard" aria-label="OneHealth dashboard" className={cn('flex items-center h-16 shrink-0 border-b border-[var(--color-border)]', collapsed ? 'justify-center' : 'px-5')}>
-        <Brand compact={collapsed} />
+        <Brand inverse compact={collapsed} />
       </Link>
 
       {/* Navigation */}
       <nav aria-label="Patient links" className="flex-1 overflow-y-auto p-3 pt-5 space-y-1">
-        {PATIENT_NAV.map(item => (
-          <NavItem key={item.path} item={item} collapsed={collapsed} />
+        {['Overview', 'Health tools'].map((title, i) => (
+          <div className="rail-group" key={title}>
+            {!collapsed && <p>{title}</p>}
+            {(i ? PATIENT_NAV.slice(3) : PATIENT_NAV.slice(0, 3)).map(item => (
+              <NavItem key={item.path} item={item} collapsed={collapsed} />
+            ))}
+          </div>
         ))}
 
         <div className="my-3 h-px bg-[var(--color-border)]" aria-hidden="true" />
@@ -116,6 +116,7 @@ export function Sidebar() {
           {!collapsed && <span>Emergency</span>}
         </NavLink>
 
+        <div className="rail-spacer" />
         <NavLink
           to="/settings"
           aria-label="Account Settings"
@@ -149,9 +150,10 @@ export function Sidebar() {
       <button
         onClick={toggleSidebar}
         className="m-3 p-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors flex items-center justify-center"
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
       >
-        {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        {collapsed ? <ChevronRight size={16} /> : <><ChevronLeft size={16} /> Collapse sidebar</>}
       </button>
     </motion.aside>
   )

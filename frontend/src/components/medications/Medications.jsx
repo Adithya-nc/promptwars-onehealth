@@ -1,7 +1,8 @@
+import PortalHeading from '../layout/PortalHeading'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Pill, Plus, Check, Trash2, AlertTriangle, RotateCcw, Flame, ShieldAlert
+  Pill, Plus, Check, Trash2, AlertTriangle, RotateCcw, ShieldAlert
 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { Input, Select } from '../ui/Input'
@@ -190,7 +191,7 @@ export default function Medications() {
   const addMedication = useMedicationStore(s => s.addMedication)
   const removeMedication = useMedicationStore(s => s.removeMedication)
   const getTodaysAdherence = useMedicationStore(s => s.getTodaysAdherence)
-  const getWeeklyAdherence = useMedicationStore(s => s.getWeeklyAdherence)
+  const synced = useMedicationStore(s => s.lastSynced)
   const fetchMedications = useMedicationStore(s => s.fetchMedications)
 
   const [addOpen, setAddOpen] = useState(false)
@@ -222,45 +223,29 @@ export default function Medications() {
   }
 
   const filtered = medications.filter(m => m.status === activeTab)
-  const lowSupply = medications.filter(m => m.remaining_days <= 7 && m.status === 'active')
+  const lowSupply = medications.filter(m => m.remaining_days != null && m.remaining_days <= 7 && m.status === 'active')
   const takenToday = medications.filter(m => m.taken_today && m.status === 'active').length
   const totalActive = medications.filter(m => m.status === 'active').length
   const todayAdherence = getTodaysAdherence()
-  const weeklyAdherence = getWeeklyAdherence()
+  const metrics = [
+    ['Active prescriptions', totalActive],
+    ['Taken today', `${takenToday}/${totalActive}`],
+    ['Daily progress', totalActive ? `${todayAdherence}%` : '—'],
+    ['Refill soon', lowSupply.length],
+  ]
 
   return (
     <div className="page-container py-6 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-[var(--color-text-primary)]">Medication Schedule & Adherence</h1>
-          <p className="text-sm text-[var(--color-text-secondary)] font-medium mt-0.5">Track prescriptions, view adherence trends, and manage refills.</p>
-        </div>
+      <PortalHeading icon={Pill} title="Medication Schedule &amp; Adherence" description="Track prescriptions, view adherence trends, and manage refills.">
         <Button leftIcon={<Plus size={16} />} onClick={() => setAddOpen(true)}>Add Medication</Button>
-      </div>
+      </PortalHeading>
 
-      {/* Adherence Dashboard Stats */}
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl p-4 text-center shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.7)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.3)] transition-all hover:-translate-y-0.5">
-          <p className="text-2xl font-black font-data text-blue-600 dark:text-blue-400">{totalActive}</p>
-          <p className="text-xs text-[var(--color-text-muted)] font-semibold mt-1">Active Prescriptions</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl p-4 text-center shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.7)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.3)] transition-all hover:-translate-y-0.5">
-          <p className="text-2xl font-black font-data text-emerald-600 dark:text-emerald-400">{takenToday}/{totalActive}</p>
-          <p className="text-xs text-[var(--color-text-muted)] font-semibold mt-1">Doses Taken Today</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl p-4 text-center shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.7)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.3)] transition-all hover:-translate-y-0.5">
-          <p className="text-2xl font-black font-data text-teal-600 dark:text-teal-400">{todayAdherence}%</p>
-          <p className="text-xs text-[var(--color-text-muted)] font-semibold mt-1">Today ({weeklyAdherence}% wkly)</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl p-4 text-center shadow-[0_4px_20px_-2px_rgba(0,0,0,0.05),inset_0_1px_1px_rgba(255,255,255,0.7)] dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.3)] transition-all hover:-translate-y-0.5">
-          <p className="text-2xl font-black font-data text-amber-600 dark:text-amber-400 flex items-center justify-center gap-1">
-            <Flame size={18} className="text-amber-500 fill-amber-500 animate-pulse" /> 14 Days
-          </p>
-          <p className="text-xs text-[var(--color-text-muted)] font-semibold mt-1">Adherence Streak</p>
-        </div>
-      </div>
+      {!synced && <p className="portal-notice">This list hasn’t synced and may contain sample medications.</p>}
+      <dl className="portal-stats">
+        {metrics.map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+        ))}
+      </dl>
 
       {/* Low Supply Alert */}
       {lowSupply.length > 0 && (

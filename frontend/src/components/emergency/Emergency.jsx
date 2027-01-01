@@ -1,16 +1,15 @@
-import { useState } from 'react'
+import { useEffect } from 'react'
+import { useAuthStore } from '../../store/authStore'
 import { motion } from 'framer-motion'
 import {
   Phone, AlertTriangle, Heart, Pill,
-  Share2, QrCode, Copy, Check, Mic, Siren
+  Printer, Siren
 } from 'lucide-react'
 import { useUserStore } from '../../store/userStore'
-import { useMedicationStore } from '../../store/medicationStore'
+import { useMedicationStore, isSampleMedication } from '../../store/medicationStore'
 import { Button } from '../ui/Button'
-import { Modal } from '../ui/Modal'
-import { Alert } from '../ui/index'
 import { GlassCard } from '../ui/Card'
-import { cn } from '../../utils/formatters'
+import { cn, getAge } from '../../utils/formatters'
 
 function DataSection({ icon: Icon, title, children, iconColor = 'text-[var(--color-primary)]', bgColor = 'bg-blue-50' }) {
   return (
@@ -55,141 +54,20 @@ function ContactButton({ contact, index }) {
   )
 }
 
-function AIGuidancePanel() {
-  const [query, setQuery] = useState('')
-  const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
-
-  const MOCK_RESULT = {
-    risk_level: 'critical',
-    possible_emergency: 'Possible Cardiac Event (Acute MI)',
-    immediate_instructions: [
-      'Have the patient sit or lie down in a comfortable position immediately.',
-      'Loosen any tight clothing around the chest and neck.',
-      'If the patient takes prescribed nitroglycerin, help them take it now.',
-      'Keep the patient calm and still — avoid any physical exertion.',
-      'Begin CPR if the patient becomes unresponsive and stops breathing.',
-    ],
-    call_emergency_services: true,
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!query.trim()) return
-    setLoading(true)
-    await new Promise(r => setTimeout(r, 2200))
-    setResult(MOCK_RESULT)
-    setLoading(false)
-  }
-
-  return (
-    <GlassCard className="border-2 border-red-500/40 p-0 overflow-hidden shadow-2xl relative">
-      <div className="bg-gradient-to-r from-red-600 to-red-700 px-5 py-4 flex items-center gap-3 relative overflow-hidden">
-        {/* Pulsing signal glow overlay */}
-        <div className="absolute top-0 right-0 w-24 h-24 bg-white/10 rounded-full blur-lg animate-pulse" />
-        <Siren size={20} className="text-white animate-bounce" />
-        <h3 className="font-black text-white text-base">AI Live Emergency Assistant</h3>
-      </div>
-      <div className="p-6 relative z-10 space-y-4">
-        {!result ? (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <p className="text-sm font-medium text-[var(--color-text-secondary)]">Describe current symptoms to receive immediate first-responder instructions.</p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder="e.g., crushing chest pain, difficulty catching breath..."
-                className="flex-1 h-11 px-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)]/80 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/20 text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] font-semibold"
-              />
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                type="button" 
-                className="h-11 w-11 rounded-xl bg-[var(--color-surface-2)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
-              >
-                <Mic size={18} />
-              </motion.button>
-            </div>
-            <motion.div whileHover={{ scale: 1.015 }} whileTap={{ scale: 0.985 }}>
-              <Button
-                type="submit"
-                variant="destructive"
-                className="w-full h-11 font-bold shadow-lg shadow-red-500/10 hover:shadow-xl hover:shadow-red-500/20 transition-all duration-300"
-                isLoading={loading}
-              >
-                {loading ? 'Processing...' : 'Get AI First-Response Steps'}
-              </Button>
-            </motion.div>
-          </form>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="space-y-5"
-          >
-            {result.call_emergency_services && (
-              <motion.div
-                animate={{ scale: [1, 1.02, 1], boxShadow: ['0 0 10px rgba(224,36,36,0.2)', '0 0 20px rgba(224,36,36,0.5)', '0 0 10px rgba(224,36,36,0.2)'] }}
-                transition={{ repeat: Infinity, duration: 1.2 }}
-                className="bg-red-600 text-white p-4 rounded-2xl font-black text-center text-lg flex items-center justify-center gap-3 cursor-pointer shadow-lg"
-              >
-                <Phone size={24} className="animate-pulse" />
-                CALL emergency (112) IMMEDIATELY
-              </motion.div>
-            )}
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-1">Identified Risk State</p>
-              <p className="text-xl font-black text-[var(--color-danger)] flex items-center gap-2">
-                <AlertTriangle size={20} className="animate-bounce" /> {result.possible_emergency}
-              </p>
-            </div>
-            <div className="border-t border-[var(--color-border)]/50 pt-4">
-              <p className="text-[10px] font-black uppercase tracking-wider text-[var(--color-text-muted)] mb-3">Immediate Actions to Take</p>
-              <ol className="space-y-3">
-                {result.immediate_instructions.map((inst, i) => (
-                  <motion.li 
-                    key={i} 
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.1 }}
-                    className="flex gap-3 text-sm font-semibold text-[var(--color-text-primary)]"
-                  >
-                    <span className="w-6.5 h-6.5 rounded-full bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 flex items-center justify-center flex-shrink-0 font-bold text-xs mt-0.5 shadow-sm">
-                      {i + 1}
-                    </span>
-                    <span className="leading-relaxed">{inst}</span>
-                  </motion.li>
-                ))}
-              </ol>
-            </div>
-            <Button variant="outline" className="w-full h-11 font-bold mt-2" onClick={() => { setResult(null); setQuery('') }}>
-              Reset Assessment
-            </Button>
-          </motion.div>
-        )}
-      </div>
-    </GlassCard>
-  )
-}
-
 export default function Emergency() {
   const profile = useUserStore(s => s.profile)
   const p = profile?.profile
+  const account = useAuthStore(s => s.user)
+  const name = profile?.name || account?.name || 'Name not set'
+  const fetchProfile = useUserStore(s => s.fetchProfile)
+  const fetchMedications = useMedicationStore(s => s.fetchMedications)
+  const synced = useMedicationStore(s => s.lastSynced)
+  useEffect(() => {
+    fetchProfile()
+    fetchMedications()
+  }, [fetchProfile, fetchMedications])
   const medications = useMedicationStore(s => s.medications)
-  const activeMeds = medications.filter(m => m.status === 'active')
-
-  const [shareOpen, setShareOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [revoked, setRevoked] = useState(false)
-
-  const shareUrl = `https://onehealth.in/emergency/${profile?.uid || 'demo-user'}`
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(shareUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
+  const activeMeds = medications.filter(m => m.status === 'active' && !isSampleMedication(m))
 
   const bloodGroupColors = {
     'O+': 'from-red-500 to-rose-600 shadow-rose-500/25',
@@ -204,45 +82,41 @@ export default function Emergency() {
   const bgGradient = bloodGroupColors[p?.blood_group] || 'from-red-500 to-rose-600 shadow-rose-500/25'
 
   return (
-    <div className="min-h-screen bg-[var(--color-background)] pb-12 transition-colors duration-300">
-      {/* Red Emergency Header with pulse animations */}
+    <div className="emergency-card pb-8">
+      {/* Emergency contacts */}
       <div className="bg-gradient-to-r from-red-700 to-red-600 text-white relative overflow-hidden shadow-lg shadow-red-700/10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.1),transparent)] pointer-events-none" />
         <div className="page-container py-8 relative z-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
             <div className="flex items-center gap-4">
-              <motion.div
-                animate={{ scale: [1, 1.08, 1], boxShadow: ['0 0 10px rgba(255,255,255,0.2)', '0 0 25px rgba(255,255,255,0.6)', '0 0 10px rgba(255,255,255,0.2)'] }}
-                transition={{ repeat: Infinity, duration: 2 }}
-                className="w-16 h-16 rounded-2xl bg-white/20 border-2 border-white/30 flex items-center justify-center shadow-lg"
-              >
-                <AlertTriangle size={32} className="text-white" />
-              </motion.div>
+              <div className="p-3 rounded-2xl bg-white/15">
+                <AlertTriangle size={30} className="text-white" />
+              </div>
               <div>
-                <h1 className="text-3xl font-black tracking-tight">EMERGENCY CARD</h1>
-                <p className="text-red-100 text-sm font-semibold opacity-90">Medical Passport Access for First Responders</p>
+                <h1 className="text-2xl sm:text-3xl text-white font-black tracking-tight">Emergency card</h1>
+                <p className="text-red-100 text-sm font-semibold opacity-90">Medical information for first responders</p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 print:hidden">
               <a
                 href="tel:112"
-                className="flex items-center gap-1.5 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-xl text-white font-bold text-xs border border-white/30 shadow-sm transition-all"
+                className="flex items-center gap-1.5 px-3 min-h-11 bg-white/20 hover:bg-white/30 rounded-xl text-white font-bold text-xs border border-white/30 shadow-sm transition-all"
               >
                 <Phone size={14} className="text-white" /> Call 112
               </a>
               <a
                 href="tel:108"
-                className="flex items-center gap-1.5 px-3 py-2 bg-white/20 hover:bg-white/30 rounded-xl text-white font-bold text-xs border border-white/30 shadow-sm transition-all"
+                className="flex items-center gap-1.5 px-3 min-h-11 bg-white/20 hover:bg-white/30 rounded-xl text-white font-bold text-xs border border-white/30 shadow-sm transition-all"
               >
                 <Siren size={14} className="text-white" /> Call 108 (Ambulance)
               </a>
               <motion.div whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
                 <Button
-                  onClick={() => setShareOpen(true)}
+                  onClick={() => window.print()}
                   className="bg-white/20 hover:bg-white/30 border-white/30 text-white border h-10 px-4"
-                  leftIcon={<Share2 size={16} />}
+                  leftIcon={<Printer size={16} />}
                 >
-                  Share Card
+                  Print card
                 </Button>
               </motion.div>
             </div>
@@ -252,9 +126,7 @@ export default function Emergency() {
 
       <div className="page-container py-6 space-y-6">
         {/* Patient Identity */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
+        <div
           className="rounded-2xl border-2 border-red-500/40 bg-[var(--color-surface)]/60 backdrop-blur-xl overflow-hidden shadow-2xl relative"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent dark:from-white/5 pointer-events-none" />
@@ -264,13 +136,13 @@ export default function Emergency() {
                 whileHover={{ rotate: 10, scale: 1.05 }}
                 className="w-20 h-20 rounded-2xl bg-gradient-to-br from-red-100 to-red-200 dark:from-red-950/20 dark:to-red-900/20 flex items-center justify-center text-3xl font-black text-red-800 dark:text-red-400 flex-shrink-0 shadow-inner"
               >
-                {profile?.name?.split(' ').map(n => n[0]).join('') || 'PS'}
+                {name.split(' ').slice(0, 2).map(n => n[0]).join('')}
               </motion.div>
               <div>
-                <h2 className="text-3xl font-black text-[var(--color-text-primary)]">{profile?.name || 'Priya Sharma'}</h2>
+                <h2 className="text-3xl font-black text-[var(--color-text-primary)]">{name}</h2>
                 <div className="flex flex-wrap gap-2.5 mt-1.5 items-center">
-                  {p?.dob && <span className="text-sm font-semibold text-[var(--color-text-secondary)]">{new Date().getFullYear() - new Date(p.dob).getFullYear()} years old</span>}
-                  <span className="text-sm text-[var(--color-text-muted)]">·</span>
+                  {p?.dob && <span className="text-sm font-semibold text-[var(--color-text-secondary)]">{getAge(p.dob)} years old</span>}
+                  {p?.dob && p?.gender && <span aria-hidden>·</span>}
                   {p?.gender && <span className="text-sm font-semibold text-[var(--color-text-secondary)]">{p.gender}</span>}
                 </div>
               </div>
@@ -283,13 +155,13 @@ export default function Emergency() {
                 className={cn('bg-gradient-to-br text-white w-24 h-24 rounded-2xl flex items-center justify-center shadow-lg border border-white/20', bgGradient)}
               >
                 <div>
-                  <p className="text-4xl font-black leading-none">{p?.blood_group || 'O+'}</p>
+                  <p className="text-4xl font-black leading-none">{p?.blood_group || <span className="text-base">Not set</span>}</p>
                   <p className="text-[10px] font-bold uppercase tracking-wider opacity-85 mt-1.5">Blood Type</p>
                 </div>
               </motion.div>
             </div>
           </div>
-        </motion.div>
+        </div>
 
         {/* 2-column grid on desktop */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
@@ -308,7 +180,7 @@ export default function Emergency() {
                 ))}
               </div>
             ) : (
-              <p className="text-[var(--color-text-muted)] font-semibold text-sm">No known clinical allergies reported.</p>
+              <p className="text-[var(--color-text-muted)] font-semibold text-sm">No allergy information recorded.</p>
             )}
           </DataSection>
 
@@ -322,7 +194,7 @@ export default function Emergency() {
                     whileHover={{ x: 2 }}
                     className="flex items-center gap-2.5 text-[var(--color-text-primary)]"
                   >
-                    <span className="w-2.5 h-2.5 rounded-full bg-orange-500 flex-shrink-0 animate-pulse" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-orange-500 flex-shrink-0" />
                     {d}
                   </motion.li>
                 ))}
@@ -335,6 +207,7 @@ export default function Emergency() {
           {/* Current Medications */}
           <DataSection icon={Pill} title="Current Medications" iconColor="text-blue-600" bgColor="bg-blue-50 dark:bg-blue-500/10">
             <div className="space-y-3">
+              {!synced && <p className="text-sm font-medium">Medication list not verified. Confirm current medications with the patient.</p>}
               {activeMeds.length > 0 ? (
                 activeMeds.map((med) => (
                   <motion.div 
@@ -351,7 +224,7 @@ export default function Emergency() {
                     <p className="text-xs text-[var(--color-text-secondary)] mt-1 font-medium">{med.dosage} · {med.instructions || 'Take as prescribed'}</p>
                   </motion.div>
                 ))
-              ) : (
+              ) : synced && (
                 <p className="text-[var(--color-text-muted)] font-semibold text-sm">No active prescription medications recorded.</p>
               )}
             </div>
@@ -360,67 +233,14 @@ export default function Emergency() {
           {/* Emergency Contacts */}
           <DataSection icon={Phone} title="Emergency Contacts" iconColor="text-green-600" bgColor="bg-green-50 dark:bg-green-500/10">
             <div className="space-y-3">
+              {!p?.emergency_contacts?.length && <p className="text-sm text-[var(--color-text-muted)]">No emergency contacts recorded.</p>}
               {p?.emergency_contacts?.map((c, i) => (
                 <ContactButton key={i} contact={c} index={i} />
               ))}
             </div>
           </DataSection>
         </div>
-
-        {/* AI Emergency Guidance */}
-        <div className="relative z-10">
-          <AIGuidancePanel />
-        </div>
       </div>
-
-      {/* Share Modal */}
-      <Modal isOpen={shareOpen} onClose={() => setShareOpen(false)} title="Share Emergency Card" description="Generate a secure temporary link for first responders." size="sm">
-        <div className="p-6 space-y-4">
-          <Alert type={revoked ? 'error' : 'warning'} title={revoked ? 'Link Revoked' : 'Time-Limited Access (23h 59m remaining)'}>
-            {revoked 
-              ? 'This emergency share link has been revoked. External users will receive an access denied prompt.' 
-              : 'Anyone with this secure link can view your critical emergency card without authentication.'}
-          </Alert>
-          {!revoked && (
-            <div className="flex gap-2">
-              <input
-                readOnly
-                value={shareUrl}
-                className="flex-1 h-10 px-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-2)] text-sm text-[var(--color-text-primary)] focus:outline-none"
-              />
-              <Button
-                onClick={handleCopy}
-                variant="outline"
-                leftIcon={copied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-              >
-                {copied ? 'Copied!' : 'Copy'}
-              </Button>
-            </div>
-          )}
-          <div className="flex flex-col items-center gap-3 py-4 bg-[var(--color-surface-2)] rounded-xl">
-            <QrCode size={80} className={revoked ? 'opacity-20' : 'text-[var(--color-text-secondary)]'} />
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {revoked ? 'QR Code Disabled' : 'Scan QR code for immediate triage access'}
-            </p>
-          </div>
-          <div className="pt-2 border-t border-[var(--color-border)]/50 flex items-center justify-between">
-            <div className="text-[10px] text-[var(--color-text-muted)] font-medium">
-              <p>Audit: Generated Just Now</p>
-              <p>Encryption: AES-256 GCM</p>
-            </div>
-            <button
-              onClick={() => setRevoked(!revoked)}
-              className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-all ${
-                revoked 
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20' 
-                  : 'border-red-300 bg-red-50 text-red-700 dark:bg-red-950/20'
-              }`}
-            >
-              {revoked ? 'Re-enable Link' : 'Revoke Link'}
-            </button>
-          </div>
-        </div>
-      </Modal>
     </div>
   )
 }

@@ -1,0 +1,178 @@
+.portal {
+  --portal-blue: #1457d9;
+  --portal-tint: #eaf2ff;
+  --portal-shadow: 0 3px 12px #193c6b06, 0 1px 3px #14284505;
+  --color-background: #f4f7fc;
+  --color-border: #dfe7f2;
+  --color-text-secondary: #485d78;
+  --color-text-muted: #586b86;
+  --color-text-primary: #0c203d;
+  --color-primary: #175eea;
+  color: var(--color-text-primary);
+  background:var(--color-background);
+}
+[data-theme="dark"] .portal {
+  --portal-blue: #8fbdff;
+  --portal-tint: #192f52;
+  --color-background: #081325;
+  --color-surface: #101f35;
+  --color-surface-2: #172941;
+  --color-border: #273c56;
+  --color-text-secondary: #becbe1;
+  --color-text-muted: #a1b3ce;
+  --color-text-primary: #f3f7ff;
+  color-scheme: dark;
+}
+.portal :is(button:not(:disabled), select) { cursor:pointer; }
+.portal :is(h1,h2,h3) { font-family:Manrope,Inter,sans-serif; letter-spacing:-.032em; }
+.portal :is(h1,h2,h3).font-black { font-weight:800; }
+.portal .oh-panel { border-radius:20px; border-color:var(--color-border); box-shadow:var(--portal-shadow); }
+.portal main .page-container { padding:clamp(20px,2.2vw,36px); }
+.portal-rail {
+  background:linear-gradient(170deg,#061934,#04132c 70%,#081c38);
+  color:#fff;
+  border:0;
+  --color-border:#ffffff18;
+  --color-text-primary:#fff;
+  --color-text-secondary:#b9cbe6;
+  --color-text-muted:#9eb3cf;
+  --color-surface-2:#ffffff0b;
+}
+.portal-rail .oh-brand img { background:transparent; padding:0; filter:brightness(1.45); }
+.portal-rail .oh-brand small { background:#135095; color:#dcefff; }
+.portal-rail > a, .portal-rail > div:first-child, .portal-bar { height:74px; }
+.portal-rail nav { display:flex; flex-direction:column; gap:4px; }
+.rail-group { display:grid; gap:4px; }
+.rail-group + .rail-group { margin-top:14px; }
+.rail-group p, .rail-caption {
+  margin:4px 0 8px;
+  padding-left:13px;
+  color:#8ea7c6;
+  text-transform:uppercase;
+  font-size:10px;
+  font-weight:650;
+  letter-spacing:.15em;
+}
+.portal-rail nav :is(a,button) { color:#c2d2e9; min-height:44px; flex-shrink:0; margin-block:0; }
+.portal-rail nav :is(a,button):hover { color:#fff; background:#ffffff12; }
+.portal-rail nav a[aria-current] { background:#1b61e7; color:white; font-weight:650; box-shadow:inset 0 1px 0 #ffffff24; }
+.portal-rail nav a[href="/emergency"] { background:#ff666612; color:#ffacb4; border:1px solid #ffacb42b; }
+.portal-rail nav a[href="/emergency"]:hover, .portal-rail nav a[href="/emergency"][aria-current] { background:#b32c43; color:#fff; }
+.portal-rail > button { color:#a9bedb; font-size:12px; gap:9px; padding:11px; }
+.portal-rail > button:hover { color:white; }
+.portal-rail :focus-visible { outline-color:#99e4ff; }
+.rail-spacer { flex:1; min-height:10px; }
+.portal-bar { background:var(--color-surface); }
+.portal-location { display:flex; align-items:center; gap:10px; font-family:Manrope,sans-serif; font-weight:800; letter-spacing:-.025em; font-size:17px; }
+.portal-location span { font-family:Inter,sans-serif; letter-spacing:0; font-size:13px; font-weight:500; color:var(--color-text-muted); }
+.portal-location span::after { content:' /'; margin-left:8px; opacity:.55; }
+.portal-heading { display:flex; gap:18px; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+.portal-heading > div:first-child { display:flex; gap:16px; align-items:center; flex:1 1 400px; }
+.portal-heading h1 { font-size:clamp(23px,2vw,30px); font-weight:800; line-height:1.25; letter-spacing:-.045em; }
+.portal-heading p { color:var(--color-text-secondary); font-size:14px; margin-top:5px; line-height:1.6; max-width:63ch; }
+.portal-symbol { display:grid; place-items:center; width:54px; height:54px; flex:none; border-radius:17px; color:#fff; background:linear-gradient(145deg,#4495ff,#164cd9); box-shadow:0 5px 12px #2559f126; }
+.sample-tag { background:var(--portal-tint); color:var(--portal-blue); border-radius:20px; padding:5px 10px; font-size:11px; font-weight:650; }
+.sample-notice { font-size:12px; line-height:1.55; color:var(--color-text-muted); margin-top:10px; }
+.portal .portal-heading > button { border-radius:12px; min-height:44px; }
+.portal .portal-heading + .oh-panel { margin-top:0; }
+.portal .oh-panel :is(input[type="text"],input[type="search"],textarea) { border-radius:12px; }
+.portal-bar [aria-label="Profile settings"] > div { background:linear-gradient(125deg,#1673ff,#0d49c1); }
+@media (max-width:1180px) {
+  .portal-location span { display:none; }
+  .portal-bar, .portal-rail > a, .portal-rail > div:first-child { height:66px; }
+}
+@media (max-width:767px) {
+  .portal main .page-container { padding:16px; }
+  .portal-location { font-size:15px; line-height:1.3; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .portal-heading { gap:14px; }
+  .portal-heading > div:first-child { gap:12px; align-items:start; }
+  .portal-heading h1 { font-size:22px; }
+  .portal-heading p { font-size:13px; }
+  .portal-symbol { width:42px; height:42px; border-radius:13px; }
+  .portal-symbol svg { width:21px; }
+  .portal .oh-panel { border-radius:16px; }
+  .portal .oh-panel:is(.p-6,.p-8) { padding:17px; }
+}
+
+/* Patient sign-in and account creation */
+.auth-page { min-height:100dvh; display:grid; place-items:center; padding:28px; background:radial-gradient(ellipse at top left,#287dff20,transparent 55%),var(--color-background); }
+.auth-layout { width:min(100%,1020px); display:grid; grid-template-columns:1fr 1.1fr; border-radius:30px; overflow:hidden; box-shadow:0 24px 90px #0a326520; }
+.auth-art { position:relative; overflow:hidden; background:#04122b; min-height:610px; padding:38px; display:flex; flex-direction:column; justify-content:space-between; isolation:isolate; }
+.auth-art > img { position:absolute; top:13%; left:-6%; width:112%; max-width:none; z-index:-1; mask-image:linear-gradient(transparent, black 8%, black 62%,transparent); }
+.auth-art p { font:800 52px/1.04 Manrope,sans-serif; color:white; letter-spacing:-.06em; }
+.auth-art p span { color:#82daff; }
+.auth-form.oh-panel { border-radius:0; border:none; padding:clamp(34px,4.5vw,68px); display:flex; flex-direction:column; justify-content:center; }
+.auth-form h1 { font:800 30px/1.2 Manrope,sans-serif; letter-spacing:-.04em; }
+.auth-mobile-brand { display:none; }
+.auth-form form input:not([type="checkbox"]) { min-height:46px; border-radius:12px; }
+.auth-form button[type="submit"] { min-height:46px; border-radius:12px; }
+@media (max-width:810px) {
+  .auth-page { padding:16px; }
+  .auth-layout { display:block; width:min(100%,460px); border-radius:22px; }
+  .auth-art { display:none; }
+  .auth-form.oh-panel { padding:28px 22px; }
+  .auth-mobile-brand { display:flex; margin-bottom:26px; }
+  .auth-form h1 { font-size:26px; }
+}
+
+/* Clinical and patient summaries */
+.portal-banner, .passport-overview, .doctor-welcome {
+  background: radial-gradient(ellipse at 80% 125%, #0a6cd6, transparent 65%), linear-gradient(115deg, #051833, #103673);
+  color: white;
+}
+.passport-overview, .doctor-welcome { padding:clamp(20px,3vw,38px); border-radius:24px; }
+.passport-overview > div, .doctor-welcome {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:22px;
+}
+.passport-overview h2, .doctor-welcome h1 { color:white; font-size:clamp(24px,2.5vw,36px); line-height:1.25; font-weight:800; overflow-wrap:anywhere; }
+.passport-overview p, .doctor-welcome p { color:#cce3ff; font-size:14px; margin-top:5px; }
+.passport-overview button, .doctor-welcome p { display:flex; align-items:center; gap:8px; }
+.passport-overview button { margin-top:8px; font-weight:600; font-size:13px; }
+.portal-link {
+  display:inline-flex; align-items:center; gap:10px; color:#12386e; background:white;
+  padding:12px 18px; min-height:44px; font-size:14px; font-weight:700; border-radius:100px;
+}
+.portal-link:hover { background:#e0efff; }
+.passport-overview dl, .portal-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+.passport-overview dl { margin-top:26px; padding-top:20px; border-top:1px solid #ffffff35; }
+.passport-overview dt { color:#cde4ff; font-size:13px; }
+.portal-stats > div { background:var(--color-surface); padding:20px; border:1px solid var(--color-border); border-radius:18px; box-shadow:var(--portal-shadow); }
+.portal-stats dt { font-size:14px; font-weight:600; color:var(--color-text-secondary); }
+.portal-stats dd, .passport-overview dd { font:800 28px/1.3 Manrope, sans-serif; margin-top:4px; }
+.portal-stats dd { color:var(--portal-blue); }
+.portal-notice { background:var(--portal-tint); border-radius:12px; color:var(--portal-blue); padding:12px 16px; font-size:14px; }
+.doctor-welcome h1 { margin:10px 0 14px; }
+.doctor-welcome span { font-size:13px; color:#cce3ff; }
+.doctor-welcome p { margin:0; color:#8ce6ff; font-weight:700; }
+.queue-table :is(td, th) { padding:16px 12px; font-size:12px; }
+.queue-table th { text-transform:none; letter-spacing:0; }
+.queue-table td:first-child div { flex-shrink:0; }
+@media(max-width:1023px) {
+  .settings-nav { display:flex; gap:6px; overflow-x:auto; }
+  .settings-nav button { width:auto; flex-shrink:0; }
+}
+@media(max-width:639px) {
+  .portal-stats, .passport-overview dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .portal-stats > div { padding:14px; }
+  .portal-stats dt { font-size:12px; }
+  .doctor-welcome, .passport-overview { border-radius:18px; }
+  .queue-table, .queue-table tbody { display:block; }
+  .queue-table thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+  .queue-table tr { display:grid; grid-template-columns:1fr auto; align-items:center; padding:12px; }
+  .queue-table td { padding:4px; }
+  .queue-table td:nth-child(2n) { text-align:right; }
+  .queue-table td:nth-child(5) { grid-column:2; }
+  .queue-table td[colspan] { grid-column:span 2; }
+}
+@media print {
+  .portal:has(.emergency-card, .printable-report) :is(nav, header, aside, .print\:hidden) { display:none; }
+  .portal:has(.emergency-card, .printable-report), .portal:has(.emergency-card, .printable-report) :is(div, main) {
+    height:auto; max-height:none; overflow:visible; margin-bottom:0; box-shadow:none;
+    animation:none; transform:none !important; opacity:1 !important;
+  }
+  .printable-report button { display:none; }
+  :is(.emergency-card, .printable-report), :is(.emergency-card, .printable-report) * { color:black !important; background:white !important; }
+  .emergency-card .oh-panel { break-inside:avoid; }
+}
+.portal-heading:has(.access-refresh) { flex-wrap:nowrap; }
+.portal-heading .access-refresh { flex:none; width:44px; display:grid; place-items:center; align-self:flex-start; color:var(--portal-blue); background:var(--portal-tint); }

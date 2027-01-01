@@ -84,6 +84,8 @@ const MOCK_TRENDS = {
   ],
 }
 
+export const isSampleRecord = item => MOCK_RECORDS.some(sample => sample.id === item.id)
+
 export const useRecordsStore = create(
   persist(
     (set, get) => ({

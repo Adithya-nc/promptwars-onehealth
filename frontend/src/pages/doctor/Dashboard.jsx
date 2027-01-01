@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { 
   Users, Calendar, Clock, AlertCircle,
   Activity, ArrowRight, Star, Search, Sparkles,
@@ -50,47 +50,21 @@ const PATIENT_QUEUE = [
   { id: 5, patient: 'Priya Sharma', patientId: 'mock-uid-001', time: '12:00 PM', type: 'Consultation', disease: 'Anemia / Asthma', priority: 'High', status: 'Confirmed' },
 ]
 
-// Custom CountUp Component
-function CountUp({ value, suffix = '', duration = 1000 }) {
-  const numericVal = parseFloat(value.replace(/,/g, '')) || 0
-  const isFloat = value.includes('.')
-  const [count, setCount] = useState(0)
-
-  useEffect(() => {
-    let start = 0
-    const step = numericVal / (duration / 16)
-    const timer = setInterval(() => {
-      start += step
-      if (start >= numericVal) {
-        setCount(numericVal)
-        clearInterval(timer)
-      } else {
-        setCount(start)
-      }
-    }, 16)
-    return () => clearInterval(timer)
-  }, [numericVal, duration])
-
-  const formatted = isFloat ? count.toFixed(1) : Math.floor(count).toLocaleString()
-  return <span>{formatted}{suffix}</span>
-}
-
 export function Dashboard() {
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
   const rawName = user?.name || 'Practitioner'
   const doctorName = rawName.toLowerCase().startsWith('dr') ? rawName : `Dr. ${rawName}`
-  const initials = rawName.replace(/^Dr\.?\s*/i, '').trim().slice(0, 2).toUpperCase() || 'DR'
-  const specialisation = user?.doctor_profile?.specialisation || user?.specialization || 'Clinical Command Center'
+  const specialisation = user?.doctor_profile?.specialisation || user?.specialization || 'Clinical workspace'
   const [searchQuery, setSearchQuery] = useState('')
   const [queueTab, setQueueTab] = useState('today') // today | upcoming | priority
   const [alertFilter, setAlertFilter] = useState('all') // all | abnormal_reports | missed_medications | urgent_followup
 
   const stats = [
-    { title: 'Total Patients Managed', value: '1248', icon: Users, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-500/10', glow: 'hover:shadow-blue-500/15' },
-    { title: "Today's Consultations", value: '14', icon: Calendar, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/10', glow: 'hover:shadow-emerald-500/15' },
-    { title: 'Pending Follow-ups', value: '8', icon: Clock, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-500/10', glow: 'hover:shadow-amber-500/15' },
-    { title: 'AI Diagnostics Run', value: '384', icon: Sparkles, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-500/10', glow: 'hover:shadow-purple-500/15' },
+    { title: 'Patients', value: '1248', icon: Users, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-500/10', glow: 'hover:shadow-blue-500/15' },
+    { title: "Consultations today", value: '14', icon: Calendar, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/10', glow: 'hover:shadow-emerald-500/15' },
+    { title: 'Follow-ups', value: '8', icon: Clock, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-500/10', glow: 'hover:shadow-amber-500/15' },
+    { title: 'AI checks', value: '384', icon: Sparkles, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-500/10', glow: 'hover:shadow-purple-500/15' },
   ]
 
   // Filter Queue based on Search Bar and Queue Tabs
@@ -113,7 +87,7 @@ export function Dashboard() {
     return list
   }
 
-  // Filter AI Clinical Alerts
+  // Filter Clinical alerts
   const getFilteredAlerts = () => {
     if (alertFilter === 'all') return CLINICAL_ALERTS
     return CLINICAL_ALERTS.filter(a => a.category === alertFilter)
@@ -125,41 +99,16 @@ export function Dashboard() {
   return (
     <div className="space-y-6 relative z-10">
       
-      {/* Doctor Hero Command Center Header */}
-      <motion.div
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 border-b border-[var(--color-border)]/50 pb-6"
-      >
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-2xl font-black text-white shadow-xl shadow-blue-500/15">
-            {initials}
-          </div>
-          <div>
-            <h1 className="text-3xl font-black text-[var(--color-text-primary)] tracking-tight">
-              Welcome back, {doctorName} 👋
-            </h1>
-            <p className="text-sm text-[var(--color-text-secondary)] font-semibold mt-1 flex flex-wrap items-center gap-2">
-              <span>{specialisation}</span>
-              <span className="h-4 w-px bg-[var(--color-border)]" />
-              <span className="text-emerald-600 font-bold">12 Patients Managed Today</span>
-            </p>
-          </div>
+      <section className="doctor-welcome">
+        <div>
+          <p><Activity size={18} />{specialisation}</p>
+          <h1>Welcome back, {doctorName}</h1>
+          <span>Sample data for visits, alerts and trends</span>
         </div>
+        <Link to="/doctor/patients" className="portal-link"><Users size={17} /> Patient directory <ArrowRight size={16} /></Link>
+      </section>
 
-        {/* Dynamic AI insights highlight */}
-        <div className="p-3 bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/10 dark:to-blue-900/10 border border-purple-100 dark:border-purple-900/20 rounded-2xl max-w-md">
-          <p className="text-[10px] font-black text-purple-600 dark:text-purple-400 uppercase tracking-widest flex items-center gap-1">
-            <Sparkles size={12} className="animate-pulse" /> AI Clinical Intelligence
-          </p>
-          <p className="text-xs text-[var(--color-text-primary)] mt-1 font-semibold leading-relaxed">
-            James Smith's metrics stabilized. David Warner flagged with telemetry anomalies.
-          </p>
-        </div>
-      </motion.div>
-
-      {/* Stats Counter Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {stats.map((stat, i) => (
           <motion.div
             key={i}
@@ -167,17 +116,17 @@ export function Dashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
           >
-            <GlassCard className={cn('relative group cursor-pointer border-white/20 dark:border-white/5 shadow-xl', stat.glow)}>
-              <div className="flex items-center justify-between relative z-10">
+            <GlassCard className={cn('relative h-full border-white/20 dark:border-white/5 shadow-xl', stat.glow)}>
+              <div className="flex items-center justify-between gap-2 relative z-10">
                 <div>
                   <p className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider mb-1.5">{stat.title}</p>
                   <h3 className="text-3xl font-black text-[var(--color-text-primary)] font-data">
-                    <CountUp value={stat.value} suffix={stat.suffix || ''} />
+                    {stat.value}
                   </h3>
                 </div>
                 <motion.div 
                   whileHover={{ scale: 1.1, rotate: 10 }}
-                  className={cn('p-3 rounded-2xl shadow-sm transition-all duration-300', stat.bg)}
+                  className={cn('hidden sm:block p-3 rounded-2xl', stat.bg)}
                 >
                   <stat.icon className={cn('w-5 h-5', stat.color)} />
                 </motion.div>
@@ -187,7 +136,7 @@ export function Dashboard() {
         ))}
       </div>
 
-      {/* Patient Search Command Palette Card */}
+      {/* Filter the queue */}
       <GlassCard className="p-4 flex flex-col sm:flex-row gap-3 items-center shadow-lg relative border-white/20 dark:border-white/5">
         <div className="relative flex-1 w-full">
           <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
@@ -195,40 +144,37 @@ export function Dashboard() {
             type="search"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder="Search command palette: filter patient queue by Name, Condition (e.g. Arrhythmia), or ID..."
+            aria-label="Search patient queue"
+            placeholder="Search by name, condition or ID"
             className="w-full h-11 pl-11 pr-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-2)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-blue-500/20 placeholder:text-[var(--color-text-muted)] text-slate-900 dark:text-white font-semibold"
           />
-        </div>
-        <div className="flex gap-2 w-full sm:w-auto shrink-0 justify-end">
-          <span className="text-[10px] font-black text-[var(--color-text-muted)] uppercase tracking-wider flex items-center border border-[var(--color-border)] px-3 py-2 rounded-xl bg-[var(--color-surface-2)]">
-            Instant Filtering
-          </span>
         </div>
       </GlassCard>
 
       {/* AI Clinical Intelligence & Patient Queue Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         
-        {/* Patient Queue Command */}
-        <div className="lg:col-span-2 space-y-6">
+        {/* Patient queue */}
+        <div className="min-w-0 xl:col-span-2 space-y-6">
           <GlassCard className="p-0 border border-[var(--color-border)]/60 overflow-hidden shadow-2xl flex flex-col justify-between h-full">
             <div>
               {/* Header with queue navigation */}
               <div className="p-6 border-b border-[var(--color-border)]/50 flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-white/40 dark:bg-slate-900/45">
                 <div>
-                  <h3 className="text-lg font-black text-[var(--color-text-primary)]">Patient Queue Command</h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-1 font-semibold">Today's clinic visitation status</p>
+                  <h3 className="text-lg font-black text-[var(--color-text-primary)]">Patient queue</h3>
+                  <p className="text-xs text-[var(--color-text-secondary)] mt-1 font-semibold">Appointments and priorities</p>
                 </div>
                 
                 {/* Tab selections */}
                 <div className="flex gap-1 p-1 bg-[var(--color-surface-2)] rounded-xl border border-[var(--color-border)]/55">
                   {[
-                    { id: 'today', label: "Today's Queue" },
-                    { id: 'upcoming', label: 'Confirmed Visits' },
-                    { id: 'priority', label: 'Priority Alerts' }
+                    { id: 'today', label: "Today" },
+                    { id: 'upcoming', label: 'Upcoming' },
+                    { id: 'priority', label: 'Priority' }
                   ].map(tab => (
                     <button
                       key={tab.id}
+                      aria-pressed={queueTab === tab.id}
                       onClick={() => setQueueTab(tab.id)}
                       className={cn(
                         'px-3 py-1 rounded-lg text-xs font-bold transition-all',
@@ -245,17 +191,17 @@ export function Dashboard() {
 
               {/* Table display */}
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="queue-table w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50/60 dark:bg-slate-800/40 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      <th className="px-6 py-4">Patient Name</th>
-                      <th className="px-6 py-4">Priority ID</th>
-                      <th className="px-6 py-4">Disease/Condition</th>
+                      <th className="px-6 py-4">Patient</th>
+                      <th className="px-6 py-4">Priority</th>
+                      <th className="px-6 py-4">Condition</th>
                       <th className="px-6 py-4">Status</th>
-                      <th className="px-6 py-4 text-right">Consult Action</th>
+                      <th className="px-6 py-4 text-right">Visit</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-150 dark:divide-slate-800/50">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800/50">
                     {filteredQueue.length > 0 ? (
                       filteredQueue.map((apt) => (
                         <motion.tr 
@@ -294,10 +240,10 @@ export function Dashboard() {
                             <Button 
                               variant="ghost" 
                               size="sm" 
-                              onClick={() => navigate(`/doctor/consultation/${apt.patientId}`)}
-                              className="text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity font-bold h-8 px-3"
+                              onClick={() => navigate(`/doctor/consultation/${apt.patientId}`, { state: { sampleName: apt.patient } })}
+                              className="text-blue-600 dark:text-blue-400 font-bold h-8 px-3"
                             >
-                              Start Consult <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                              Open <ArrowRight className="w-3.5 h-3.5 ml-1" />
                             </Button>
                           </td>
                         </motion.tr>
@@ -317,17 +263,17 @@ export function Dashboard() {
         </div>
 
         {/* Futuristic AI Clinical Intelligence Alerts */}
-        <div className="lg:col-span-1">
+        <div className="min-w-0 xl:col-span-1">
           <GlassCard className="h-full flex flex-col justify-between border-purple-250/20 dark:border-purple-900/20 shadow-2xl relative">
             <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
             <div>
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <h3 className="text-base font-black text-[var(--color-text-primary)]">AI Clinical Alerts</h3>
-                  <p className="text-[10px] text-[var(--color-text-muted)] font-semibold uppercase tracking-wider mt-0.5">Critical anomalies engine</p>
+                  <h3 className="text-base font-black text-[var(--color-text-primary)]">Clinical alerts</h3>
+                  <p className="text-[10px] text-[var(--color-text-muted)] font-semibold uppercase tracking-wider mt-0.5">Review by category</p>
                 </div>
-                <span className="px-2.5 py-1 bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 text-[10px] font-black uppercase tracking-wider rounded-full animate-pulse">
-                  {filteredAlerts.length} Urgent
+                <span className="px-2.5 py-1 bg-red-100 dark:bg-red-500/20 text-red-600 dark:text-red-400 text-[10px] font-black uppercase tracking-wider rounded-full ">
+                  {filteredAlerts.length} alerts
                 </span>
               </div>
 
@@ -356,39 +302,34 @@ export function Dashboard() {
               
               <div className="space-y-4">
                 {filteredAlerts.map((alert, idx) => (
-                  <motion.div 
-                    key={idx} 
-                    whileHover={{ scale: 1.025, x: 2 }}
-                    onClick={() => navigate(`/doctor/consultation/${alert.id}`)}
-                    className="flex gap-3.5 p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-950/20 hover:border-purple-500/30 transition-all duration-300 cursor-pointer group shadow-sm"
+                  <Link
+                    key={idx}
+                    to={`/doctor/consultation/${alert.id}`}
+                    state={{ sampleName: alert.patient }}
+                    className="flex gap-3 p-3 rounded-2xl border border-[var(--color-border)] hover:border-blue-400 transition-colors group"
                   >
                     <div className={cn('p-2.5 rounded-xl h-fit shrink-0 relative', alert.bg)}>
-                      {/* Pulse neon indicators */}
-                      <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border border-white dark:border-slate-900 animate-ping" />
                       <alert.icon className={cn('w-5 h-5', alert.color)} />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
                         <h4 className="font-bold text-[var(--color-text-primary)] text-sm group-hover:text-[var(--color-primary)] transition-colors">{alert.patient}</h4>
                         <span className="text-[9px] text-[var(--color-text-muted)] font-semibold">{alert.time}</span>
                       </div>
                       <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed font-semibold">{alert.desc}</p>
                     </div>
-                  </motion.div>
+                  </Link>
                 ))}
               </div>
             </div>
             
-            <Button variant="ghost" className="w-full mt-6 text-purple-600 dark:text-purple-400 hover:bg-purple-500/5 font-bold text-xs" leftIcon={<Sparkles size={14} />}>
-              Configure Telemetry Thresholds
-            </Button>
           </GlassCard>
         </div>
 
       </div>
 
       {/* Analytics, Appreciations, and Sentiment row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         
         {/* Sentiment Analytics */}
         <GlassCard className="p-5 shadow-lg relative border-white/20 dark:border-white/5">
@@ -434,7 +375,7 @@ export function Dashboard() {
         </GlassCard>
 
         {/* Doctor Analytics (Diagnosis Trends & Follow-Up Compliance) */}
-        <GlassCard className="p-5 shadow-lg lg:col-span-2 relative border-white/20 dark:border-white/5">
+        <GlassCard className="p-5 shadow-lg min-w-0 xl:col-span-2 relative border-white/20 dark:border-white/5">
           <div className="flex items-center justify-between mb-5">
             <div>
               <h3 className="text-base font-black text-[var(--color-text-primary)]">Follow-up Compliance & Treated</h3>

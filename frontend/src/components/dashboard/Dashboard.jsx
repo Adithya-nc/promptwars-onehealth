@@ -1,669 +1,183 @@
-import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { useNavigate, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
-  FileText, Pill, Stethoscope, Activity,
-  AlertTriangle, Upload,
-  ChevronRight, ArrowRight, Clock,
-  BarChart3, Sparkles, Star, Check, BookHeart, ShieldCheck, Copy
+  ArrowRight, ArrowUpRight, BookHeart, CalendarDays, ChartSpline, Check, ChevronRight,
+  FileText, MessageSquare, Pill, ShieldCheck, Stethoscope,
 } from 'lucide-react'
-import {
-  XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, AreaChart, Area
-} from 'recharts'
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useUserStore } from '../../store/userStore'
 import { useAuthStore } from '../../store/authStore'
 import { useRecordsStore } from '../../store/recordsStore'
 import { useMedicationStore } from '../../store/medicationStore'
-import { GlassCard } from '../ui/index'
-import { Button } from '../ui/Button'
-import { cn } from '../../utils/formatters'
+import anatomy from '../../assets/anatomy.webp'
+import passport from '../../assets/tools/passport.svg'
+import heart from '../../assets/tools/heart.svg'
+import pills from '../../assets/tools/medications.svg'
+import firstAid from '../../assets/tools/emergency.svg'
+import './dashboard.css'
 
+const shortcuts = [
+  ['/symptoms', 'Check symptoms', 'Explore the 3D map', heart],
+  ['/reports', 'Analyze a report', 'Upload a lab report', passport],
+  ['/medications', 'Medications', 'Manage your schedule', pills],
+  ['/emergency', 'Emergency card', 'Allergies and contacts', firstAid],
+]
 
-
-function PremiumQuickAction({ icon: Icon, label, desc, to, color = 'primary' }) {
-  const colorMap = {
-    primary: 'bg-blue-50/50 text-[var(--color-primary)] border-blue-100 dark:bg-blue-500/5 dark:border-blue-500/10',
-    success: 'bg-emerald-50/50 text-emerald-600 border-emerald-100 dark:bg-emerald-500/5 dark:border-emerald-500/10',
-    warning: 'bg-amber-50/50 text-amber-600 border-amber-100 dark:bg-amber-500/5 dark:border-amber-500/10',
-    danger:  'bg-red-50/50 text-red-600 border-red-100 dark:bg-red-500/5 dark:border-red-500/10',
-    purple:  'bg-purple-50/50 text-purple-600 border-purple-100 dark:bg-purple-500/5 dark:border-purple-500/10',
-  }
-  return (
-    <Link to={to} className="block">
-      <motion.div
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.98 }}
-        className={cn(
-          'p-4 rounded-2xl border hover:shadow-md transition-shadow relative flex flex-col gap-3 h-full group',
-          colorMap[color]
-        )}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-white/5 to-transparent pointer-events-none" />
-        <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-white dark:bg-slate-800 shadow-md transition-transform duration-300 group-hover:scale-110">
-          <Icon size={22} />
-        </div>
-        <div>
-          <h3 className="font-bold text-sm text-[var(--color-text-primary)]">{label}</h3>
-          <p className="text-[11px] text-[var(--color-text-secondary)] mt-0.5 font-medium">{desc}</p>
-        </div>
-        <ArrowRight size={14} className="absolute top-5 right-5 text-[var(--color-text-muted)] opacity-0 group-hover:opacity-100 group-hover:translate-x-1.5 transition-all duration-300" />
-      </motion.div>
-    </Link>
-  )
+const metrics = {
+  bloodSugar: { label: 'Blood sugar', unit: 'mg/dL', series: [['fasting', 'Fasting']] },
+  bloodPressure: { label: 'Blood pressure', unit: 'mmHg', series: [['systolic', 'Systolic'], ['diastolic', 'Diastolic']] },
+  weight: { label: 'Weight', unit: 'kg', series: [['value', 'Weight']] },
+  cholesterol: { label: 'Cholesterol', unit: 'mg/dL', series: [['total', 'Total']] },
 }
 
-// Sample timeline Card
-function HealthcareJourneyTimeline() {
-  const steps = [
-    { time: '12:15 PM', title: 'Doctor Consultation Added', desc: 'Schedule follow-up with cardiologist.', type: 'consultation', icon: <Stethoscope size={12} />, color: 'bg-purple-500' },
-    { time: '11:20 AM', title: 'AI Analysis Completed', desc: 'Lab values parsed successfully.', type: 'ai', icon: <Sparkles size={12} />, color: 'bg-emerald-500' },
-    { time: '10:00 AM', title: 'Blood Report Uploaded', desc: 'CBC file added to Health Passport.', type: 'upload', icon: <Upload size={12} />, color: 'bg-blue-500' },
-  ]
+function monthLabel(date) {
+  const [year, month] = date.split('-')
+  return new Date(Number(year), Number(month) - 1).toLocaleDateString('en', { month: 'short', year: '2-digit' })
+}
+
+function Trends() {
+  const [metric, setMetric] = useState('bloodSugar')
+  const data = useRecordsStore(s => s.trends[metric]) || []
+  const { unit, series } = metrics[metric]
+  const latest = data.at(-1)
   return (
-    <GlassCard className="p-5 shadow-sm relative overflow-hidden">
-      <h3 className="text-base font-black text-[var(--color-text-primary)] mb-4 flex items-center gap-2">
-        <Activity size={18} className="text-[var(--color-primary)]" /> Sample timeline
-      </h3>
-      <div className="relative border-l border-[var(--color-border)] ml-3 pl-5 space-y-5">
-        {steps.map((step, idx) => (
-          <motion.div
-            key={idx}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: idx * 0.1 }}
-            className="relative"
-          >
-            {/* Timeline Circle Bullet */}
-            <span className={cn('absolute -left-8.5 top-1 w-6 h-6 rounded-full flex items-center justify-center text-white border-2 border-white dark:border-slate-900 shadow-sm', step.color)}>
-              {step.icon}
-            </span>
-            <div>
-              <p className="text-[10px] text-[var(--color-text-muted)] font-data font-bold">{step.time}</p>
-              <h4 className="font-bold text-xs text-[var(--color-text-primary)] mt-0.5">{step.title}</h4>
-              <p className="text-[11px] text-[var(--color-text-secondary)] mt-0.5 leading-relaxed font-semibold">{step.desc}</p>
-            </div>
-          </motion.div>
+    <section className="oh-panel dash-panel">
+      <div className="dash-heading">
+        <h2><ChartSpline /> Health trends</h2>
+        <span className="sample-tag">Sample data</span>
+      </div>
+      <div className="metric-list" role="group" aria-label="Health trend">
+        {Object.entries(metrics).map(([key, { label }]) => (
+          <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)}>{label}</button>
         ))}
       </div>
-    </GlassCard>
-  )
-}
-
-// AI Assistant Dedicated Panel
-function AIAssistantPanel() {
-  const navigate = useNavigate()
-  return (
-    <GlassCard className="p-5 bg-gradient-to-br from-purple-50/50 to-blue-50/50 dark:from-purple-900/10 dark:to-blue-900/10 border-purple-100 dark:border-purple-900/20 relative overflow-hidden shadow-sm">
-      <div className="absolute top-0 right-0 w-28 h-28 bg-purple-500/10 blur-2xl rounded-full pointer-events-none" />
-      
-      <div className="flex items-center gap-2 mb-3">
-        <div className="p-2 rounded-xl bg-purple-100 dark:bg-purple-500/20 shadow-sm flex items-center justify-center">
-          <Sparkles size={16} className="text-purple-600" />
-        </div>
-        <h3 className="text-base font-black text-[var(--color-text-primary)]">AI Health Assistant</h3>
-      </div>
-
-      <div className="p-3.5 bg-white/40 dark:bg-slate-900/40 border border-purple-200/30 dark:border-purple-900/30 rounded-xl space-y-1">
-        <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-          Describe symptoms to explore next steps, or prepare a summary for your next appointment.
-        </p>
-      </div>
-
-      <div className="grid gap-2 mt-4">
-        <Button 
-          size="xs" 
-          onClick={() => navigate('/symptoms')} 
-          leftIcon={<Activity size={12} />}
-          className="text-xs font-bold min-h-10 bg-purple-600 hover:bg-purple-700 text-white shadow-md shadow-purple-500/10"
-        >
-          Check Symptoms
-        </Button>
-        <Button 
-          size="xs" 
-          variant="outline" 
-          onClick={() => navigate('/health-report')} 
-          leftIcon={<FileText size={12} />}
-          className="text-xs font-bold min-h-10 bg-white/50 dark:bg-slate-900/50 border-[var(--color-border)] text-[var(--color-text-secondary)]"
-        >
-          AI Health Report
-        </Button>
-      </div>
-    </GlassCard>
-  )
-}
-
-function CustomTooltip({ active, payload, label }) {
-  if (!active || !payload?.length) return null
-  return (
-    <motion.div 
-      initial={{ opacity: 0, scale: 0.96, y: 3 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: 0.15 }}
-      className="rounded-xl border border-white/20 dark:border-white/10 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl p-3.5 shadow-2xl min-w-[170px]"
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 pb-2 mb-2">
-        <div className="flex items-center gap-1.5">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-500" />
-          </span>
-          <span className="text-[10px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
-            Vital Reading
-          </span>
-        </div>
-        <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 font-mono">
-          {label}
-        </span>
-      </div>
-      <div className="space-y-1.5">
-        {payload.map((p, i) => (
-          <div key={i} className="flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span
-                className="w-2.5 h-2.5 rounded-full shadow-sm flex-shrink-0"
-                style={{ backgroundColor: p.color, boxShadow: `0 0 8px ${p.color}80` }}
-              />
-              <span className="font-medium text-slate-600 dark:text-slate-300">{p.name}</span>
-            </div>
-            <span className="font-black font-mono text-slate-900 dark:text-white">
-              {p.value}
-              {p.unit && <span className="text-[10px] text-slate-400 font-sans font-normal ml-0.5">{p.unit}</span>}
-            </span>
+      {latest ? (
+        <>
+          <div className="latest-reading" aria-live="polite">
+            <strong>{series.map(([key]) => latest[key]).join('/')}</strong> {unit}
+            <span>{monthLabel(latest.date)}</span>
           </div>
-        ))}
-      </div>
-    </motion.div>
+          <ResponsiveContainer width="100%" height={180}>
+            <AreaChart data={data} margin={{ left: -26, right: 14, top: 10 }}>
+              <defs>
+                <linearGradient id="reading" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#258eff" stopOpacity=".26" />
+                  <stop offset="100%" stopColor="#258eff" stopOpacity=".01" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="4 4" />
+              <XAxis dataKey="date" tickFormatter={monthLabel} tickLine={false} axisLine={false}
+                tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} minTickGap={10} dy={6} />
+              <YAxis domain={['auto', 'auto']} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--color-text-muted)' }} />
+              <Tooltip labelFormatter={monthLabel} contentStyle={{ borderRadius: 14, background: 'var(--color-surface)', borderColor: 'var(--color-border)', fontSize: 13 }} />
+              {series.map(([key, label], index) => (
+                <Area key={key} dataKey={key} name={label} unit={' ' + unit} type="linear"
+                  fill={index ? 'none' : 'url(#reading)'} stroke={index ? '#10b89d' : '#287bff'} strokeWidth={3}
+                  dot={{ r: 3.5, fill: 'var(--color-surface)', strokeWidth: 2 }} isAnimationActive={false} />
+              ))}
+            </AreaChart>
+          </ResponsiveContainer>
+        </>
+      ) : <p>No readings available.</p>}
+    </section>
   )
 }
 
-function FeedbackSection() {
-  const [rating, setRating] = useState(0)
-  const [comment, setComment] = useState('')
-  const [submitted, setSubmitted] = useState(false)
-  const [hoveredStar, setHoveredStar] = useState(0)
-
-  if (submitted) {
-    return (
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="rounded-xl border border-emerald-200 bg-emerald-50 p-6 flex flex-col items-center justify-center text-center shadow-sm shadow-emerald-500/10">
-        <motion.div 
-          initial={{ scale: 0 }} 
-          animate={{ scale: 1, rotate: 360 }} 
-          transition={{ type: "spring", stiffness: 200, damping: 15 }}
-          className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3 shadow-inner"
-        >
-          <Check size={24} className="text-emerald-600" />
-        </motion.div>
-        <h3 className="font-bold text-emerald-900 text-lg">Feedback Sent!</h3>
-        <p className="text-sm text-emerald-700 mt-1">Thank you for reviewing Dr. Sarah Smith.</p>
-      </motion.div>
-    )
-  }
-
-  return (
-    <GlassCard className="p-5 relative overflow-hidden group shadow-sm">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-[var(--color-primary)]/10 to-transparent rounded-full -mr-10 -mt-10 blur-xl group-hover:scale-150 transition-transform duration-700 pointer-events-none" />
-      <div className="flex items-center gap-2 mb-1">
-        <Star size={16} className="text-[var(--color-primary)]" />
-        <h3 className="text-base font-bold text-[var(--color-text-primary)]">Rate your recent visit</h3>
-      </div>
-      <p className="text-xs text-[var(--color-text-muted)] mb-4">Dr. Sarah Smith • General Consultation (Yesterday)</p>
-      
-      <div className="flex flex-wrap gap-1 mb-4" style={{ transform: 'translateZ(15px)' }}>
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(star => (
-          <motion.button
-            key={star}
-            whileHover={{ scale: 1.3, rotate: 15 }}
-            whileTap={{ scale: 0.8 }}
-            onMouseEnter={() => setHoveredStar(star)}
-            onMouseLeave={() => setHoveredStar(0)}
-            onClick={() => setRating(star)}
-            className="focus:outline-none"
-          >
-            <Star size={20} className={`transition-all duration-200 ${star <= (hoveredStar || rating) ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.8)]' : 'text-gray-200 dark:text-gray-700'}`} />
-          </motion.button>
-        ))}
-      </div>
-      
-      <AnimatePresence>
-        {rating > 0 && (
-          <motion.div initial={{ opacity: 0, height: 0, marginTop: 0 }} animate={{ opacity: 1, height: 'auto', marginTop: 12 }} exit={{ opacity: 0, height: 0, marginTop: 0 }} className="space-y-3 overflow-hidden">
-            <textarea
-              className="w-full text-xs p-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] focus:ring-2 focus:ring-[var(--color-primary)] focus:border-transparent transition-all outline-none resize-none"
-              placeholder="Tell us what you liked or how we can improve..."
-              rows={2}
-              value={comment}
-              onChange={e => setComment(e.target.value)}
-            />
-            <Button onClick={() => setSubmitted(true)} size="sm" className="w-full shadow-md shadow-[var(--color-primary)]/20 hover:shadow-[var(--color-primary)]/40 transition-shadow">
-              Submit Feedback
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </GlassCard>
-  )
-}
-
-// Onboarding tooltip overlay
-function OnboardingOverlay({ onDismiss }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
-    >
-      <motion.div
-        initial={{ scale: 0.9, y: 20 }}
-        animate={{ scale: 1, y: 0 }}
-        exit={{ scale: 0.9, y: 20 }}
-        className="bg-[var(--color-surface)] rounded-2xl p-8 max-w-md w-full text-center shadow-2xl"
-      >
-        <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-purple-600 flex items-center justify-center mx-auto mb-4">
-          <Sparkles size={28} className="text-white" />
-        </div>
-        <h2 className="text-2xl font-bold mb-2">Welcome to oneHealth! 🎉</h2>
-        <p className="text-[var(--color-text-secondary)] mb-6">Your AI-powered health passport is ready. Here's what you can do:</p>
-        <div className="space-y-3 text-left mb-8">
-          {[
-            { emoji: '📁', text: 'This is your Health Passport — store all your records here' },
-            { emoji: '⬆️', text: 'Upload your first report using the Add Record button' },
-            { emoji: '🚨', text: 'Your Emergency Card is pre-loaded with your critical data' },
-          ].map((item, i) => (
-            <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-[var(--color-surface-2)]">
-              <span className="text-xl">{item.emoji}</span>
-              <p className="text-sm text-[var(--color-text-primary)]">{item.text}</p>
-            </div>
-          ))}
-        </div>
-        <Button onClick={onDismiss} className="w-full">
-          Got it, let's go! <ArrowRight size={16} />
-        </Button>
-      </motion.div>
-    </motion.div>
-  )
-}
-
-export default function Dashboard() {
-  const profile = useUserStore(s => s.profile)
-  const healthMetrics = useUserStore(s => s.healthMetrics)
-  const fetchProfile = useUserStore(s => s.fetchProfile)
-  
-  const trends = useRecordsStore(s => s.trends)
-  const fetchRecords = useRecordsStore(s => s.fetchRecords)
-
+function MedicationList() {
   const medications = useMedicationStore(s => s.medications)
   const synced = useMedicationStore(s => s.lastSynced)
   const markTaken = useMedicationStore(s => s.markTaken)
   const undoTaken = useMedicationStore(s => s.undoTaken)
-  const getTodaysAdherence = useMedicationStore(s => s.getTodaysAdherence)
+  const active = medications.filter(m => m.status === 'active')
+  const taken = active.filter(m => m.taken_today).length
+  return (
+    <section className="oh-panel dash-panel">
+      <div className="dash-heading">
+        <h2><Pill /> Today’s medications</h2>
+        <Link to="/medications">View all <ChevronRight size={15} /></Link>
+      </div>
+      {!synced && <p className="sample-notice">Unsynced list. May include sample medications.</p>}
+      {active.length > 0 ? (
+        <>
+          <div className="med-total">{taken} of {active.length} marked taken
+            <b>{Math.round(taken / active.length * 100)}%</b>
+          </div>
+          <progress aria-label="Medications marked taken" value={taken} max={active.length} />
+          <ul className="med-list">
+            {active.slice(0, 4).map(med => (
+              <li key={med.id}>
+                <span className="dose-icon"><Pill size={18} /></span>
+                <div>
+                  <strong>{med.name}</strong>
+                  <small>{[med.dosage, med.timing?.join(', ') || med.frequency?.replaceAll('_', ' ')].filter(Boolean).join(' · ')}</small>
+                </div>
+                <button aria-label={`Mark ${med.name} taken`} aria-pressed={Boolean(med.taken_today)}
+                  title={med.taken_today ? 'Undo taken' : 'Mark taken'}
+                  onClick={() => med.taken_today ? undoTaken(med.id) : markTaken(med.id)}>
+                  {med.taken_today ? <><Check size={14} /> Taken</> : 'Mark taken'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <div className="dash-empty">
+          <img src={pills} alt="" width="64" height="64" />
+          <strong>No active medications</strong>
+          <Link to="/medications">Manage medications <ArrowRight size={16} /></Link>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function Dashboard() {
+  const fetchProfile = useUserStore(s => s.fetchProfile)
+  const fetchRecords = useRecordsStore(s => s.fetchRecords)
   const fetchMedications = useMedicationStore(s => s.fetchMedications)
-  
+  const profile = useUserStore(s => s.profile)
+  const user = useAuthStore(s => s.user)
   useEffect(() => {
     fetchProfile()
     fetchRecords()
     fetchMedications()
   }, [fetchProfile, fetchRecords, fetchMedications])
-  
-  const [trendType, setTrendType] = useState('bloodSugar')
-  const [showOnboarding, setShowOnboarding] = useState(false)
-  const [copiedId, setCopiedId] = useState(false)
-  const navigate = useNavigate()
-  const authUser = useAuthStore(s => s.user)
 
-  const name = profile?.name?.split(' ')[0] || authUser?.name?.split(' ')[0] || 'Patient'
-  const patientId = profile?.patient_id || authUser?.patient_id
-  const hour = new Date().getHours()
+  const now = new Date()
+  const hour = now.getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-
-  const handleCopyId = async () => {
-    try {
-      await navigator.clipboard.writeText(patientId)
-    } catch {
-      window.prompt('Copy your patient ID', patientId)
-      return
-    }
-    setCopiedId(true)
-    setTimeout(() => setCopiedId(false), 2000)
-  }
-
-  // Dynamic Chart toggles config
-  const trendConfig = {
-    weight:      { key: 'value',   name: 'Weight (kg)',  color: '#1A56DB', unit: 'kg' },
-    bloodSugar:  { key: 'fasting', name: 'Fasting (mg/dL)', color: '#0E9F6E', unit: ' mg/dL' },
-    cholesterol: { key: 'total',   name: 'Total Cholesterol', color: '#d97706', unit: '' },
-    bloodPressure: { key: 'systolic', keySec: 'diastolic', name: 'BP (Systolic)', nameSec: 'BP (Diastolic)', color: '#E02424', colorSec: '#d97706', unit: ' mmHg' }
-  }
-
-  const chartData = trends[trendType] || []
-  const tc = trendConfig[trendType] || trendConfig.bloodSugar
+  const firstName = (profile?.name || user?.name || '').trim().split(/\s+/)[0]
 
   return (
-    <>
-      <AnimatePresence>
-        {showOnboarding && <OnboardingOverlay onDismiss={() => setShowOnboarding(false)} />}
-      </AnimatePresence>
-
-      <div className="page-container py-6 space-y-6 relative z-10">
-        {/* Dynamic Premium Greeting Section */}
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-wrap items-center justify-between gap-4"
-        >
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-text-primary)] tracking-tight">
-                {greeting}, {name}
-              </h1>
-              {patientId && <button
-                onClick={handleCopyId}
-                title="Click to copy your unique Patient ID to share with your doctor"
-                className="inline-flex lg:hidden items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20 text-xs font-mono font-bold transition-colors cursor-pointer group shadow-sm"
-              >
-                <span className="text-[10px] text-slate-500 uppercase font-sans font-semibold">ID:</span>
-                <span>{patientId}</span>
-                {copiedId ? (
-                  <Check size={12} className="text-emerald-500" />
-                ) : (
-                  <Copy size={12} className="text-blue-500 group-hover:scale-110 transition-transform" />
-                )}
-              </button>}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" leftIcon={<Upload size={16} />} onClick={() => navigate('/reports')}>Upload report</Button>
-            <Button leftIcon={<Stethoscope size={16} />} onClick={() => navigate('/symptoms')}>Check symptoms</Button>
-          </div>
-        </motion.div>
-
-        <section className="relative overflow-hidden rounded-3xl flex flex-wrap items-center justify-between gap-5 bg-gradient-to-br from-blue-600 to-blue-900 text-white p-6 sm:p-8">
-          <svg aria-hidden="true" className="absolute right-0 h-full hidden lg:block text-blue-200/25 pointer-events-none" viewBox="0 0 420 180" fill="none">
-            <circle cx="285" cy="90" r="132" stroke="currentColor" />
-            <circle cx="285" cy="90" r="108" stroke="currentColor" />
-            <circle cx="285" cy="90" r="83" stroke="currentColor" />
-            <path d="M0 95H175l15-24 18 24h36l16 37 27-98 25 82 15-41 15 20h78" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" />
-          </svg>
-          <div className="relative">
-            <h2 className="flex items-center gap-3 text-xl font-bold text-white"><BookHeart /> Health passport</h2>
-            <p className="mt-2 text-sm text-blue-100">Review your medical history and choose who can see it.</p>
-            <div className="flex items-center gap-5 flex-wrap mt-5 text-sm font-semibold">
-              <Link to="/passport" className="inline-flex items-center gap-2 rounded-xl px-4 py-3 bg-white text-blue-700 hover:bg-blue-50">
-                Open passport <ArrowRight size={16} />
-              </Link>
-              <Link to="/doctor-access" className="inline-flex items-center gap-2 text-white hover:underline">
-                <ShieldCheck size={16} /> Manage access
-              </Link>
-            </div>
-          </div>
-          {Number.isFinite(healthMetrics?.health_score) && (
-            <div className="relative rounded-2xl border border-white/20 bg-blue-900/70 px-6 py-4">
-              <p className="text-sm text-blue-100">Health score</p>
-              <strong className="text-3xl">{healthMetrics.health_score}</strong> / 100
-            </div>
-          )}
-        </section>
-
-        {/* Main Dashboard Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left Column: Health Trends & Quick Actions */}
-          <div className="lg:col-span-2 space-y-6 min-w-0">
-            {/* Health Trends upgraded with Multi-Metrics */}
-            <GlassCard className="p-5 shadow-sm relative">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-                <div>
-                  <h3 className="text-base font-black text-[var(--color-text-primary)] flex items-center gap-2">
-                    <BarChart3 size={18} className="text-[var(--color-primary)]" /> Health trends
-                  </h3>
-                  <p className="text-[10px] text-[var(--color-text-muted)] font-semibold uppercase tracking-wider mt-0.5">Sample data</p>
-                </div>
-                
-                {/* Metric selector */}
-                <div className="flex flex-wrap gap-2 items-center">
-                  <div className="flex flex-wrap gap-1 p-1 bg-[var(--color-surface-2)] rounded-xl border border-[var(--color-border)]/50">
-                    {[
-                      { id: 'bloodSugar', label: 'Blood Sugar' },
-                      { id: 'weight', label: 'Weight' },
-                      { id: 'bloodPressure', label: 'BP' },
-                      { id: 'cholesterol', label: 'Cholesterol' },
-                    ].map(t => (
-                      <button
-                        key={t.id}
-                        onClick={() => setTrendType(t.id)}
-                        className={cn(
-                          'px-2.5 py-1 text-xs rounded-md font-bold transition-all',
-                          trendType === t.id
-                            ? 'bg-[var(--color-surface)] text-[var(--color-primary)] shadow-sm'
-                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
-                        )}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                </div>
-              </div>
-
-              {chartData.length >= 2 ? (
-                <ResponsiveContainer width="100%" height={240}>
-                  <AreaChart data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: -25 }}>
-                    <defs>
-                      <linearGradient id="colorGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%"  stopColor={tc.color} stopOpacity={0.45} />
-                        <stop offset="60%" stopColor={tc.color} stopOpacity={0.12} />
-                        <stop offset="100%" stopColor={tc.color} stopOpacity={0} />
-                      </linearGradient>
-                      {tc.keySec && (
-                        <linearGradient id="colorGradSec" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%"  stopColor={tc.colorSec} stopOpacity={0.35} />
-                          <stop offset="60%" stopColor={tc.colorSec} stopOpacity={0.1} />
-                          <stop offset="100%" stopColor={tc.colorSec} stopOpacity={0} />
-                        </linearGradient>
-                      )}
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="currentColor" opacity={0.08} vertical={false} />
-                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'var(--color-text-muted)', fontWeight: 'semibold' }} axisLine={false} tickLine={false} dy={8} />
-                    <YAxis tick={{ fontSize: 10, fill: 'var(--color-text-muted)', fontWeight: 'semibold' }} axisLine={false} tickLine={false} />
-                    <Tooltip content={<CustomTooltip />} cursor={{ stroke: 'rgba(13,148,136,0.6)', strokeWidth: 1.5, strokeDasharray: '4 4' }} />
-                    
-                    <Area
-                      isAnimationActive={false}
-                      type="monotone"
-                      dataKey={tc.key}
-                      name={tc.name}
-                      unit={tc.unit}
-                      stroke={tc.color}
-                      strokeWidth={3}
-                      fill="url(#colorGrad)"
-                      activeDot={{ r: 6, fill: tc.color, stroke: 'white', strokeWidth: 2 }}
-                      dot={{ r: 0 }}
-                    />
-                    {tc.keySec && (
-                      <Area
-                        isAnimationActive={false}
-                        type="monotone"
-                        dataKey={tc.keySec}
-                        name={tc.nameSec}
-                        unit={tc.unit}
-                        stroke={tc.colorSec}
-                        strokeWidth={3}
-                        fill="url(#colorGradSec)"
-                        activeDot={{ r: 6, fill: tc.colorSec, stroke: 'white', strokeWidth: 2 }}
-                        dot={{ r: 0 }}
-                      />
-                    )}
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-56 flex flex-col items-center justify-center text-center">
-                  <BarChart3 size={32} className="text-[var(--color-text-muted)] mb-2 animate-pulse" />
-                  <p className="text-sm font-bold text-[var(--color-text-secondary)]">No trend available</p>
-                </div>
-              )}
-            </GlassCard>
-
-            {/* Quick Actions redesign */}
-            <div>
-              <h3 className="text-base font-black text-[var(--color-text-primary)] mb-3 uppercase tracking-wider pl-1">
-                Quick Actions
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-3">
-                <PremiumQuickAction icon={Upload} label="Upload Report" desc="Review lab results" to="/reports" color="success" />
-                <PremiumQuickAction icon={Stethoscope} label="Analyze Symptoms" desc="AI clinical triage" to="/symptoms" color="primary" />
-                <PremiumQuickAction icon={Activity} label="Risk Prediction" desc="Biometric risk model" to="/risk" color="danger" />
-                <PremiumQuickAction icon={AlertTriangle} label="Emergency Card" desc="Crisis first responder info" to="/emergency" color="warning" />
-                <PremiumQuickAction icon={Pill} label="Medications" desc="View your schedule" to="/medications" color="primary" />
-                <PremiumQuickAction icon={FileText} label="Generate AI Report" desc="Prepare a summary" to="/health-report" color="purple" />
-              </div>
-            </div>
-
-            {/* Medications */}
-            <GlassCard className="p-6 shadow-sm border-blue-100/60 dark:border-blue-900/30">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="p-2 bg-blue-50 dark:bg-blue-500/10 rounded-xl text-blue-600 dark:text-blue-400">
-                    <Pill size={20} />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-black text-[var(--color-text-primary)]">Medications</h3>
-                    <p className="text-xs text-[var(--color-text-muted)]">{synced ? 'Check entries against your prescription.' : 'Unsynced list. Entries may include sample medications.'}</p>
-                  </div>
-                </div>
-                <Link to="/medications" className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1">
-                  View Full Schedule <ChevronRight size={14} />
-                </Link>
-              </div>
-
-              {medications.length === 0 ? (
-                <div className="text-center py-6 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/50 dark:bg-slate-900/20">
-                  <Pill className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  <p className="text-xs font-bold text-slate-500">No active doctor prescriptions on file</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">When your doctor issues a prescription in your passport, it will appear here automatically.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {medications.slice(0, 4).map((med, idx) => (
-                    <div key={med.id || idx} className="p-3.5 rounded-2xl bg-white/70 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800/80 space-y-2 shadow-sm">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="font-bold text-sm text-[var(--color-text-primary)]">{med.name}</h4>
-                          <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 px-2 py-0.5 rounded-md">
-                            {med.dosage} · {med.frequency ? med.frequency.replace('_', ' ') : 'daily'}
-                          </span>
-                        </div>
-                        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${med.status === 'active' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' : 'bg-slate-100 text-slate-600'}`}>
-                          {med.status || 'Active'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-[var(--color-text-secondary)] font-medium leading-relaxed">
-                        {med.instructions || 'Take as advised by your doctor.'}
-                      </p>
-                      <div className="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
-                        <span className="font-semibold text-slate-500 dark:text-slate-400">
-                          Dr: {med.prescribed_by || 'Hospital Staff'}
-                        </span>
-                        <button
-                          onClick={() => med.taken_today ? undoTaken(med.id) : markTaken(med.id)}
-                          className={`font-bold px-2 py-0.5 rounded-md cursor-pointer transition-all ${
-                            med.taken_today
-                              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600'
-                          }`}
-                        >
-                          {med.taken_today ? '✓ Taken Today' : '○ Mark Taken'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </GlassCard>
-          </div>
-
-          {/* Right Column: AI Assistant, Timeline, and Schedule */}
-          <div className="space-y-6 lg:col-span-1 min-w-0">
-            {/* Dedicated AI assistant panel */}
-            <AIAssistantPanel />
-
-            {/* Journey Timeline */}
-            <HealthcareJourneyTimeline />
-
-            {/* Medications Reminder log connected to Store */}
-            <GlassCard className="p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <Clock size={16} className="text-[var(--color-primary)]" />
-                  <h3 className="text-sm font-bold text-[var(--color-text-primary)]">{synced ? 'Today’s medications' : 'Unsynced medications · May include samples'}</h3>
-                </div>
-                <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-200/40">
-                  {getTodaysAdherence()}% Adherence
-                </span>
-              </div>
-              <div className="space-y-2.5">
-                {medications.filter(m => m.status === 'active').slice(0, 4).map((med) => (
-                  <div key={med.id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--color-surface-2)]/60 border border-[var(--color-border)]/50">
-                    <div className="flex-1 min-w-0 pr-2">
-                      <p className="text-xs font-bold text-[var(--color-text-primary)] truncate">{med.name}</p>
-                      <p className="text-[10px] text-[var(--color-text-muted)] font-semibold mt-0.5">
-                        {med.timing?.[0] || 'Scheduled daily'} · {med.dosage}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => med.taken_today ? undoTaken(med.id) : markTaken(med.id)}
-                      title={med.taken_today ? 'Click to undo' : 'Click to mark as taken'}
-                      className={`text-[10px] font-black px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
-                        med.taken_today 
-                          ? 'bg-emerald-50/80 border-emerald-300 text-emerald-700 dark:text-emerald-400 dark:bg-emerald-500/10 hover:bg-emerald-100' 
-                          : 'bg-amber-50/80 border-amber-300 text-amber-700 dark:text-amber-400 dark:bg-amber-500/10 hover:bg-amber-100'
-                      }`}
-                    >
-                      {med.taken_today ? '✓ Taken' : '○ Pending'}
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <Link to="/medications" className="mt-4 flex items-center gap-1 text-xs text-[var(--color-primary)] font-bold hover:underline pl-1">
-                Manage all medications <ChevronRight size={12} />
-              </Link>
-            </GlassCard>
-
-            {/* Sample preventive care plan Card */}
-            <GlassCard className="p-5 shadow-sm">
-              <div className="flex items-center gap-2 mb-3">
-                <ShieldCheck size={16} className="text-emerald-600" />
-                <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Sample preventive care plan</h3>
-              </div>
-              <div className="space-y-2">
-                {[
-                  { title: 'Annual Fasting Blood Panel', due: 'Completed (Mar 2026)', status: 'done' },
-                  { title: 'Dental Prophylaxis Check', due: 'Due in 3 months', status: 'upcoming' },
-                  { title: 'Respiratory Peak-Flow Review', due: 'Scheduled (Aug 2026)', status: 'upcoming' },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--color-surface-2)]/40 border border-[var(--color-border)]/40 text-xs">
-                    <div>
-                      <p className="font-bold text-[var(--color-text-primary)]">{item.title}</p>
-                      <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{item.due}</p>
-                    </div>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      item.status === 'done' 
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' 
-                        : 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400'
-                    }`}>
-                      {item.status === 'done' ? 'Recorded' : 'Active'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-
-            {/* Visit feedback stars */}
-            <FeedbackSection />
+    <div className="page-container dash">
+      <section className="dash-welcome">
+        <img src={anatomy} alt="" />
+        <div>
+          <p><CalendarDays size={16} />{now.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+          <h1>{greeting}{firstName && <>, <span>{firstName}</span></>}</h1>
+          <div className="welcome-actions">
+            <Link to="/passport"><BookHeart size={18} /> Open passport <ArrowRight size={16} /></Link>
+            <Link to="/doctor-access"><ShieldCheck size={17} /> Manage access</Link>
           </div>
         </div>
-      </div>
-    </>
+      </section>
+
+      <nav className="dash-tools" aria-label="Quick actions">
+        {shortcuts.map(([link, title, text, art]) => (
+          <Link key={link} to={link}>
+            <img src={art} width="54" height="54" alt="" />
+            <span><strong>{title}</strong><small>{text}</small></span>
+            <ArrowUpRight size={16} />
+          </Link>
+        ))}
+      </nav>
+
+      <div className="dash-grid"><Trends /><MedicationList /></div>
+      <nav className="oh-panel dash-more" aria-label="More health tools">
+        <Link to="/health-report"><FileText /> Create a health report <ChevronRight /></Link>
+        <Link to="/risk"><Stethoscope /> Explore risk factors <ChevronRight /></Link>
+        <Link to="/feedback-analytics"><MessageSquare /> Rate a visit <ChevronRight /></Link>
+      </nav>
+    </div>
   )
 }

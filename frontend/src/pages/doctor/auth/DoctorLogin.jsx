@@ -44,7 +44,7 @@ export function DoctorLogin() {
           initial={{ opacity: 0, x: -50 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="hidden md:flex md:w-1/2 bg-gradient-to-br from-blue-600 to-blue-900 p-9 lg:p-12 text-white flex-col justify-between relative overflow-hidden rounded-3xl md:rounded-r-none md:rounded-l-3xl shadow-xl"
+          className="hidden md:flex md:w-1/2 bg-gradient-to-br from-[#061933] to-[#0a386e] p-9 lg:p-12 text-white flex-col justify-between relative overflow-hidden rounded-3xl md:rounded-r-none md:rounded-l-3xl shadow-xl"
         >
           {/* Background decoration */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl opacity-50 translate-x-1/2 -translate-y-1/2" />

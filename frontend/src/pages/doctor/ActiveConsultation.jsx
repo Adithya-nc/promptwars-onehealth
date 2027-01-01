@@ -1,32 +1,35 @@
-import React, { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { useStore } from 'zustand'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   ArrowLeft, 
   Stethoscope, 
   Pill, 
   Save, 
-  Sparkles,
   Plus,
   Trash2,
   CalendarDays,
   FileText
 } from 'lucide-react'
-import { Card, GlassCard, Button, Input } from '../../components/ui'
-import { useConsultationStore } from '../../store/doctorStore'
+import { GlassCard, Button, Input } from '../../components/ui'
+import { createConsultationStore, useConsultationStore } from '../../store/doctorStore'
 import doctorService from '../../services/doctorService'
 
 export function ActiveConsultation() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const store = useConsultationStore()
+  const sampleName = useLocation().state?.sampleName
+  const [localVisit] = useState(createConsultationStore)
+  const activeId = useConsultationStore(s => s.activePatientId)
+  const store = useStore(sampleName || activeId !== id ? localVisit : useConsultationStore)
   
   const [symptomInput, setSymptomInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState(null)
 
   // Determine displayed patient info
-  const patientName = store.activePatient?.name || 'Patient'
+  const patientName = sampleName || store.activePatient?.name || 'Patient'
   const patientId = store.activePatientId || id
 
   const handleAddSymptom = (e) => {
@@ -37,18 +40,8 @@ export function ActiveConsultation() {
     }
   }
 
-  const handleGenerateSummary = () => {
-    // AI summary generation (mock)
-    store.updateDiagnosisField('aiSummary', {
-      diagnosis: store.diagnosis || 'Acute Respiratory Infection',
-      risk: 'Moderate',
-      treatment: 'Antibiotics, Rest, Hydration',
-      followUp: '7 days'
-    })
-  }
-
   const handleCompleteVisit = async () => {
-    if (!patientId) return
+    if (!patientId || sampleName) return
     setSaving(true)
     setSaveMsg(null)
     try {
@@ -79,28 +72,25 @@ export function ActiveConsultation() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-20">
       
-      {/* Header */}
-      <div className="flex items-center justify-between sticky top-0 bg-slate-50/80 dark:bg-slate-950/80 backdrop-blur-md z-20 py-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button variant="ghost" size="icon" aria-label="Go back" onClick={() => navigate(-1)}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Stethoscope className="w-6 h-6 text-blue-600" /> Active Consultation
-            </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Patient: {patientName} ({patientId || 'Unknown'})
-            </p>
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
+              <Stethoscope className="w-6 h-6 text-blue-600" /> Active consultation
+            </h1>
+            <p className="text-sm text-[var(--color-text-secondary)] break-words">{patientName} ({patientId})</p>
           </div>
         </div>
-        <div className="flex gap-3 items-center">
+        <div className="flex flex-wrap gap-3 items-center">
           {saveMsg && (
             <span className={`text-xs font-semibold ${saveMsg.type === 'success' ? 'text-emerald-600' : 'text-red-600'}`}>
               {saveMsg.text}
             </span>
           )}
-          <Button variant="outline" className="hidden sm:flex">Save Draft</Button>
+          {sampleName ? <p className="portal-notice">Sample visit. Changes stay in this preview.</p> : (
           <Button
             className="bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20"
             onClick={handleCompleteVisit}
@@ -108,6 +98,7 @@ export function ActiveConsultation() {
           >
             <Save className="w-4 h-4 mr-2" /> {saving ? 'Saving...' : 'Complete Visit'}
           </Button>
+          )}
         </div>
       </div>
 
@@ -187,7 +178,7 @@ export function ActiveConsultation() {
                 <textarea 
                   value={store.doctorNotes}
                   onChange={(e) => store.updateDiagnosisField('doctorNotes', e.target.value)}
-                  placeholder="Record your observations here. Our AI will structure this later..."
+                  placeholder="Record observations from this visit."
                   className="w-full h-32 px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none dark:text-white"
                 ></textarea>
               </div>
@@ -196,7 +187,7 @@ export function ActiveConsultation() {
 
           {/* Prescription Builder */}
           <GlassCard className="p-6">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Pill className="w-5 h-5 text-emerald-500" /> Prescription Builder
               </h3>
@@ -259,83 +250,27 @@ export function ActiveConsultation() {
               </div>
             )}
             
-            <div className="mt-6 flex gap-3">
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 sm:flex-none">
-                <FileText className="w-4 h-4 mr-2" /> Generate PDF
-              </Button>
-              <Button variant="outline" className="flex-1 sm:flex-none">Save to Passport</Button>
-            </div>
           </GlassCard>
-
         </div>
 
-        {/* Right Col: AI & Follow Up */}
         <div className="space-y-6">
-          
-          {/* AI Consultation Summary */}
-          <GlassCard className="p-0 overflow-hidden relative border border-indigo-100 dark:border-indigo-900/50 shadow-lg shadow-indigo-500/5">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/10 blur-2xl rounded-full"></div>
-            
-            <div className="p-6">
-              <h3 className="text-lg font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-2 mb-2">
-                <Sparkles className="w-5 h-5 animate-pulse" /> AI Summary
-              </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">Convert your raw notes into a structured medical record automatically.</p>
-              
-              {!store.aiSummary ? (
-                <motion.div
-                  animate={{
-                    boxShadow: ["0 0 0 0 rgba(99, 102, 241, 0.4)", "0 0 0 10px rgba(99, 102, 241, 0)", "0 0 0 0 rgba(99, 102, 241, 0)"]
-                  }}
-                  transition={{
-                    repeat: Infinity,
-                    duration: 2,
-                    ease: "easeInOut"
-                  }}
-                  className="rounded-xl overflow-hidden"
-                >
-                  <Button 
-                    onClick={handleGenerateSummary}
-                    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-md shadow-indigo-500/20 transition-all"
-                  >
-                    <Sparkles className="w-4 h-4 mr-2" /> Generate Structure
-                  </Button>
-                </motion.div>
-              ) : (
-                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-                  <motion.div 
-                    variants={{
-                      hidden: { opacity: 0 },
-                      show: {
-                        opacity: 1,
-                        transition: {
-                          staggerChildren: 0.15
-                        }
-                      }
-                    }}
-                    initial="hidden"
-                    animate="show"
-                    className="p-4 bg-indigo-50/50 dark:bg-indigo-900/20 rounded-xl border border-indigo-100 dark:border-indigo-800/50 space-y-3"
-                  >
-                    <motion.div variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } }}>
-                      <span className="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider font-sans">Computed Diagnosis</span>
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{store.aiSummary.diagnosis}</p>
-                    </motion.div>
-                    <motion.div variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } }}>
-                      <span className="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider font-sans">Risk Level</span>
-                      <p className="text-sm font-semibold text-amber-600">{store.aiSummary.risk}</p>
-                    </motion.div>
-                    <motion.div variants={{ hidden: { opacity: 0, x: -10 }, show: { opacity: 1, x: 0 } }}>
-                      <span className="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider font-sans">Suggested Treatment</span>
-                      <p className="text-sm text-slate-700 dark:text-slate-300">{store.aiSummary.treatment}</p>
-                    </motion.div>
-                  </motion.div>
-                  <Button variant="outline" className="w-full text-indigo-600 border-indigo-200 dark:text-indigo-400 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-900/30" onClick={() => store.updateDiagnosisField('aiSummary', null)}>
-                    Regenerate
-                  </Button>
-                </motion.div>
-              )}
-            </div>
+          <GlassCard className="p-6">
+            <h2 className="text-lg font-bold flex items-center gap-2 mb-4">
+              <FileText className="w-5 h-5 text-blue-600" /> Visit summary
+            </h2>
+            <dl className="space-y-4 text-sm break-words">
+              {[
+                ['Diagnosis', store.diagnosis],
+                ['Severity', store.severity],
+                ['Symptoms', store.symptoms.join(', ')],
+                ['Prescriptions', store.prescriptions.map(m => m.name).filter(Boolean).join(', ')],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-[var(--color-text-secondary)]">{label}</dt>
+                  <dd className="mt-1 font-semibold">{value || '—'}</dd>
+                </div>
+              ))}
+            </dl>
           </GlassCard>
 
           {/* Follow Up */}

@@ -6,7 +6,6 @@ import {
   PhoneCall,
   AlertTriangle,
   Pill,
-  Activity,
   FileText,
   Calendar,
   RefreshCw,
@@ -125,6 +124,8 @@ export function PatientPassport() {
 
   const handleStartConsultation = () => {
     if (selectedPatient) {
+      const session = useConsultationStore.getState()
+      if (session.activePatientId !== selectedPatient.patient_id) session.resetConsultation()
       setActivePatient(selectedPatient.patient_id, selectedPatient)
       navigate(`/doctor/consultation/${selectedPatient.patient_id}`)
     }
@@ -265,11 +266,11 @@ export function PatientPassport() {
     <div className="space-y-6 max-w-6xl mx-auto pb-16">
 
       {/* Top Nav Action */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" className="text-slate-500" onClick={() => navigate('/doctor/patients')}>
           <ArrowLeft className="w-4 h-4 mr-2" /> Back to Directory
         </Button>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
             className="border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50"
@@ -293,19 +294,19 @@ export function PatientPassport() {
         transition={{ type: 'spring', stiffness: 100, damping: 15 }}
       >
         <GlassCard className="p-0 overflow-hidden border-0 shadow-md">
-          <div className="p-8 flex flex-col md:flex-row gap-8 items-start relative">
+          <div className="p-5 xl:p-8 flex flex-col xl:flex-row gap-8 items-start relative">
             {/* Background Accent */}
             <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4" />
 
             {/* Profile Info */}
-            <div className="flex gap-6 items-center md:w-1/3 relative z-10">
+            <div className="flex flex-wrap gap-4 items-center xl:w-2/5 relative z-10">
               <div className="w-24 h-24 rounded-full bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900 dark:to-indigo-900 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-3xl shadow-inner border-4 border-white dark:border-slate-900">
                 {initials}
               </div>
               <div>
                 <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">{patient.name}</h2>
                 <PatientIdCard patientId={patient.patient_id} compact />
-                <div className="flex items-center gap-4 mt-2 text-sm text-slate-600 dark:text-slate-300">
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-sm text-slate-600 dark:text-slate-300">
                   {profile.gender && <span className="capitalize">{profile.gender}</span>}
                   {profile.dob && (
                     <>
@@ -325,7 +326,7 @@ export function PatientPassport() {
               </div>
             </div>
 
-            <div className="w-px h-24 bg-slate-200 dark:bg-slate-800 hidden md:block relative z-10" />
+            <div className="w-px h-24 bg-slate-200 dark:bg-slate-800 hidden xl:block relative z-10" />
 
             {/* Emergency & Quick Info */}
             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
@@ -386,17 +387,6 @@ export function PatientPassport() {
                     : <span className="text-xs text-slate-400">None on record</span>
                   }
                 </div>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="p-1.5 bg-emerald-100 text-emerald-600 rounded-md mt-0.5">
-                <Activity className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-emerald-600 uppercase tracking-wide mb-1">Consent Status</p>
-                <span className="text-xs font-bold text-emerald-600 flex items-center gap-1">
-                  ✓ Active — ABDM Authorized Access
-                </span>
               </div>
             </div>
           </div>

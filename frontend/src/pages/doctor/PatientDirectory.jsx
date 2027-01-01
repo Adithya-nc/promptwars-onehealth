@@ -1,3 +1,4 @@
+import PortalHeading from '../../components/layout/PortalHeading'
 import { useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
@@ -281,17 +282,8 @@ export function PatientDirectory() {
   return (
     <div className="space-y-6 relative z-10">
 
-      {/* Header & Search */}
-      <GlassCard className="p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex-1">
-            <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-1.5">Patient directory</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-xs font-semibold">
-              Search patients who have granted you access.
-            </p>
-          </div>
-
-          <div className="flex gap-3 items-center flex-1 max-w-lg">
+      <PortalHeading icon={UserSearch} title="Patient directory" description="Search patients who have granted you access.">
+          <div className="flex gap-3 items-center w-full max-w-lg">
             <div className="relative min-w-0 flex-1">
               <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
@@ -312,10 +304,7 @@ export function PatientDirectory() {
               <RefreshCw className={`w-4 h-4 ${patientsLoading ? 'animate-spin' : ''}`} />
             </button>
           </div>
-        </div>
-      </GlassCard>
-
-
+      </PortalHeading>
 
       {/* Error State */}
       {patientsError && (

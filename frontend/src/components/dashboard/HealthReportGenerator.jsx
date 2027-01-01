@@ -1,15 +1,12 @@
-import React, { useState } from 'react'
+import PortalHeading from '../layout/PortalHeading'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  FileText, Sparkles, Download, Share2, Save, Check,
-  ChevronRight, Activity, AlertTriangle, Heart, Pill,
-  Lightbulb, Calendar, TrendingUp, Zap, Copy
+  FileText, Sparkles, Printer, Check, Activity, AlertTriangle, Heart, Pill, Calendar, TrendingUp, Zap
 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { GlassCard } from '../ui/Card'
-import { ProgressBar, Alert } from '../ui/index'
-import { useUserStore } from '../../store/userStore'
-import { useToast } from '../ui/Toast'
+import { ProgressBar } from '../ui/index'
 import { cn } from '../../utils/formatters'
 
 const SOURCES = [
@@ -80,18 +77,6 @@ export default function HealthReportGenerator() {
   const [state, setState] = useState('idle') // idle | generating | done
   const [stepIndex, setStepIndex] = useState(0)
   const [report, setReport] = useState(null)
-  const [copiedId, setCopiedId] = useState(false)
-  const profile = useUserStore(s => s.profile)
-  const toast = useToast()
-  const patientId = profile?.patient_id || 'OH-P-AAAB2C3'
-
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(patientId)
-    setCopiedId(true)
-    toast.success('Patient ID Copied', `${patientId} copied to clipboard`)
-    setTimeout(() => setCopiedId(false), 2000)
-  }
-
   const toggleSource = (id) => {
     setSelectedSources(prev => prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id])
   }
@@ -125,18 +110,7 @@ export default function HealthReportGenerator() {
 
   return (
     <div className="page-container py-6 space-y-6 max-w-4xl mx-auto relative z-10">
-      {/* Header */}
-      <div className="text-center mb-8">
-        <motion.div 
-          animate={{ scale: [1, 1.05, 1] }}
-          transition={{ repeat: Infinity, duration: 3 }}
-          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-blue-500 mb-4 shadow-lg shadow-emerald-500/20"
-        >
-          <FileText size={28} className="text-white" />
-        </motion.div>
-        <h1 className="text-3xl font-black text-[var(--color-text-primary)]">AI Health Report Generator</h1>
-        <p className="text-[var(--color-text-secondary)] mt-1.5 max-w-md mx-auto text-sm">Generate a comprehensive, ready-to-share health dossier summarizing timelines and risks.</p>
-      </div>
+      <PortalHeading icon={FileText} title="AI Health Report" description="Preview a sample health summary and choose the sections to include." />
 
       <AnimatePresence mode="wait">
         {state === 'idle' && (
@@ -219,7 +193,7 @@ export default function HealthReportGenerator() {
             variants={container}
             initial="hidden"
             animate="show"
-            className="space-y-6"
+            className="space-y-6 printable-report"
           >
             {/* Report Header Card */}
             <motion.div variants={cardVariant}>
@@ -229,22 +203,9 @@ export default function HealthReportGenerator() {
                   <div className="flex items-center justify-between relative z-10">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
-                        <p className="text-xs font-semibold opacity-85 uppercase tracking-widest">Lifetime Medical Dossier</p>
-                        <button
-                          onClick={handleCopyId}
-                          title="Click to copy Patient ID"
-                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-[11px] font-mono font-bold transition-all border border-white/20 shadow-sm cursor-pointer"
-                        >
-                          <span>ID: {patientId}</span>
-                          {copiedId ? <Check size={11} className="text-emerald-300" /> : <Copy size={11} className="text-white/80" />}
-                        </button>
+                        <p className="text-xs font-semibold uppercase tracking-widest">Example data</p>
                       </div>
-                      <h2 className="text-3xl font-black mt-1.5">{profile?.name || 'Priya Sharma'}</h2>
-                      <div className="flex flex-wrap items-center gap-2 text-xs opacity-80 mt-1 font-medium">
-                        <span>Generated {new Date(report.generated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
-                        <span>•</span>
-                        <span className="font-mono bg-white/10 px-2 py-0.5 rounded text-[11px]">ABDM: {patientId}</span>
-                      </div>
+                      <h2 className="text-3xl text-white font-black mt-1.5">Sample health report</h2>
                     </div>
                     <div className="text-center bg-white/15 backdrop-blur-md rounded-2xl p-4 border border-white/20 min-w-[100px] shadow-lg">
                       <p className="text-5xl font-black font-data leading-none">{report.health_score}</p>
@@ -365,25 +326,9 @@ export default function HealthReportGenerator() {
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <motion.div variants={cardVariant} className="flex flex-col sm:flex-row gap-4 pt-2">
-              <motion.div className="flex-1" whileHover={{ scale: 1.025 }} whileTap={{ scale: 0.975 }}>
-                <Button className="w-full h-12 shadow-lg shadow-blue-500/10 hover:shadow-xl hover:shadow-blue-500/20 transition-all duration-300" leftIcon={<Download size={16} />} onClick={() => toast.success('Dossier Download', 'Exporting PDF report format.')}>
-                  Download PDF Report
-                </Button>
-              </motion.div>
-              <motion.div className="flex-1" whileHover={{ scale: 1.025 }} whileTap={{ scale: 0.975 }}>
-                <Button variant="secondary" className="w-full h-12" leftIcon={<Share2 size={16} />} onClick={() => toast.info('Access Link', 'Consented access link copied.')}>
-                  Share with Clinic
-                </Button>
-              </motion.div>
-              <motion.div className="flex-1" whileHover={{ scale: 1.025 }} whileTap={{ scale: 0.975 }}>
-                <Button variant="outline" className="w-full h-12" leftIcon={<Save size={16} />} onClick={() => toast.success('Saved', 'Report stored inside Health Passport timeline.')}>
-                  Save Timeline Log
-                </Button>
-              </motion.div>
-            </motion.div>
-
+            <Button className="w-full h-12" leftIcon={<Printer size={16} />} onClick={() => window.print()}>
+              Print sample or save PDF
+            </Button>
             <Button variant="ghost" className="w-full h-10 mt-2 font-bold" onClick={() => { setState('idle'); setReport(null) }}>
               Generate New Assessment Report
             </Button>

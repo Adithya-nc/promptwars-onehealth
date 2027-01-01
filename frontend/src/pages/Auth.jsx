@@ -9,17 +9,20 @@ import { GlassCard } from '../components/ui/Card'
 import { useAuthStore } from '../store/authStore'
 import { useUserStore } from '../store/userStore'
 import api from '../services/api'
-import { HealthcareBackground } from '../components/layout/HealthcareBackground'
+import anatomy from '../assets/anatomy.webp'
+import '../styles/portal.css'
 
 function AuthLayout({ children, title, subtitle }) {
   return (
-    <div className="min-h-screen bg-[var(--color-background)] flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-300">
-      <HealthcareBackground variant="auth" />
-      <div className="w-full max-w-md relative z-10">
-        <div className="flex justify-center mb-7">
-          <Link to="/" aria-label="OneHealth home"><Brand /></Link>
-        </div>
-        <GlassCard className="sm:p-9">
+    <div className="auth-page">
+      <div className="auth-layout">
+        <section className="auth-art">
+          <Link to="/" aria-label="OneHealth home"><Brand inverse /></Link>
+          <img src={anatomy} alt="" />
+          <div><p>Your health,<br /><span>in focus.</span></p></div>
+        </section>
+        <GlassCard className="auth-form">
+          <Link to="/" className="auth-mobile-brand" aria-label="OneHealth home"><Brand /></Link>
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -68,7 +71,7 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Welcome back 👋" subtitle="Sign in to access your Health Passport.">
+    <AuthLayout title="Welcome back" subtitle="Sign in to access your health passport.">
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           id="login-email" label="Email or Mobile" required

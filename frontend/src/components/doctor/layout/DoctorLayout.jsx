@@ -1,3 +1,4 @@
+import '../../../styles/portal.css'
 import { useRef } from 'react'
 import { Link, Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -24,10 +25,11 @@ function DoctorNavigation({ close }) {
   return (
     <>
       <div className="flex items-center justify-between px-5 h-16 shrink-0 border-b border-[var(--color-border)]">
-        <Link to="/doctor/dashboard" onClick={close}><Brand pro /></Link>
+        <Link to="/doctor/dashboard" onClick={close}><Brand pro inverse={!close} /></Link>
         {close && <button onClick={close} className="p-2" aria-label="Close doctor menu"><X size={20} /></button>}
       </div>
       <nav aria-label="Doctor tools" className="flex-1 p-4 space-y-1 overflow-y-auto">
+        {!close && <div className="rail-caption">Practice</div>}
         {NAV_LINKS.map(({ name, path, icon: Icon }) => (
           <NavLink
             key={path}
@@ -67,13 +69,13 @@ export function DoctorLayout() {
   const title = NAV_LINKS.find(link => pathname.startsWith(link.path))?.name || 'Portal'
 
   return (
-    <div className="h-dvh flex relative overflow-hidden">
+    <div className="portal h-dvh flex relative overflow-hidden">
       <HealthcareBackground variant="doctor" />
-      <aside className="relative hidden md:flex flex-col w-64 shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)]">
+      <aside className="portal-rail relative hidden md:flex flex-col w-64 shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)]">
         <DoctorNavigation />
       </aside>
       <div className="flex-1 flex flex-col min-w-0 relative">
-        <header className="flex h-16 shrink-0 items-center gap-3 px-4 md:px-7 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+        <header className="portal-bar flex h-16 shrink-0 items-center gap-3 px-4 md:px-7 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
           <button onClick={() => menu.current.showModal()} aria-haspopup="dialog" aria-label="Open doctor menu" className="md:hidden p-2 -ml-2">
             <Menu size={21} />
           </button>
@@ -81,7 +83,7 @@ export function DoctorLayout() {
             aria-label="Doctor menu" onClick={event => { if (event.target === event.currentTarget) menu.current.close() }}>
             <DoctorNavigation close={() => menu.current.close()} />
           </dialog>
-          <h1 className="flex-1 font-bold tracking-tight text-lg">{title}</h1>
+          <div className="portal-location flex-1"><span>Doctor portal</span>{title}</div>
           <Link to="/doctor/patients" aria-label="Find patients" className="flex items-center gap-2 bg-blue-50 text-blue-700 dark:text-blue-300 dark:bg-blue-500/15 rounded-xl p-2.5 text-sm font-semibold">
             <Search size={17} /><span className="hidden sm:inline">Find patients</span>
           </Link>

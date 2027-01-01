@@ -1,3 +1,4 @@
+import PortalHeading from '../../components/layout/PortalHeading'
 import { motion } from 'framer-motion'
 import { 
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
@@ -46,10 +47,7 @@ export function Analytics() {
       className="space-y-6"
     >
       
-      <motion.div variants={itemVariants} className="mb-8">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Feedback Analytics</h2>
-        <p className="text-slate-500 dark:text-slate-400">AI-driven sentiment analysis of patient reviews and feedback.</p>
-      </motion.div>
+      <PortalHeading icon={MessageCircle} title="Feedback analytics" description="Explore sample patient reviews, ratings and sentiment over time." />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <motion.div variants={itemVariants}>

@@ -69,6 +69,8 @@ const MOCK_MEDICATIONS = [
   },
 ]
 
+export const isSampleMedication = item => MOCK_MEDICATIONS.some(sample => sample.id === item.id)
+
 export const useMedicationStore = create(
   persist(
     (set, get) => ({

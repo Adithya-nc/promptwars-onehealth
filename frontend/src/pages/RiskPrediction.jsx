@@ -1,3 +1,4 @@
+import PortalHeading from '../components/layout/PortalHeading'
 import { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -159,24 +160,7 @@ export default function RiskPrediction() {
 
   return (
     <div className="page-container py-6 space-y-8">
-      {/* Page Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-border)]/50 pb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="p-2.5 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20">
-              <Activity size={22} />
-            </span>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-[var(--color-text-primary)] tracking-tight">
-                AI Health Risk Prediction
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] font-medium mt-0.5">
-                Multi-domain 10-year clinical forecast synthesized from vital telemetry, lab records, and behavioral models.
-              </p>
-            </div>
-          </div>
-        </div>
-
+      <PortalHeading icon={Activity} title="Health risk simulator" description="Explore how different factors affect an illustrative score. Ask a clinician for a personal risk assessment.">
         <div className="flex items-center gap-2.5 flex-wrap">
           <Button
             size="sm"
@@ -205,7 +189,7 @@ export default function RiskPrediction() {
             Reset
           </Button>
         </div>
-      </div>
+      </PortalHeading>
 
       {/* Main Composite Score Hero Card */}
       <GlassCard className="p-6 md:p-8 relative overflow-hidden border-white/20 dark:border-white/5 shadow-2xl">

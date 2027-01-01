@@ -1,8 +1,9 @@
+import Brand from '../components/ui/Brand'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
-  HeartPulse, ArrowRight, ArrowLeft, Check, Plus,
+  ArrowRight, ArrowLeft, Check, Plus,
   UploadCloud, FileText, Activity, Trash2,
   Moon, Wine, Cigarette, AlertCircle, Sparkles
 } from 'lucide-react'
@@ -496,17 +497,10 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-300">
-      <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[var(--color-primary)] via-purple-500 to-[var(--color-accent)] z-50" />
-      {/* Healthcare Themed Background */}
       <HealthcareBackground variant="auth" />
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-xl relative z-10">
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[var(--color-primary)] to-purple-600 flex items-center justify-center shadow-md">
-              <HeartPulse size={18} className="text-white" />
-            </div>
-            <span className="text-xl font-black text-[var(--color-text-primary)]">oneHealth</span>
-          </div>
+          <Link to="/" aria-label="OneHealth home"><Brand /></Link>
           <span className="text-xs text-[var(--color-text-muted)] font-bold uppercase tracking-wider">
             Step {currentStep} of {STEPS.length}
           </span>

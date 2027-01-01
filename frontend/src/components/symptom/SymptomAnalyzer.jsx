@@ -1,3 +1,4 @@
+import PortalHeading from '../layout/PortalHeading'
 import { lazy, Suspense, useState, useRef } from 'react'
 import { z } from 'zod'
 import { motion } from 'framer-motion'
@@ -233,24 +234,7 @@ export default function SymptomAnalyzer() {
 
   return (
     <div className="page-container py-6 space-y-8 max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--color-border)]/50 pb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <span className="p-2.5 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20">
-              <Stethoscope size={22} />
-            </span>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-[var(--color-text-primary)] tracking-tight">
-                Symptom checker
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] font-medium mt-0.5">
-                Describe what you feel and where. AI can suggest next steps, but only a clinician can diagnose you.
-              </p>
-            </div>
-          </div>
-        </div>
-
+      <PortalHeading icon={Stethoscope} title="Symptom checker" description="Describe what you feel and where. AI can suggest next steps, but only a clinician can diagnose you.">
         {triageResult && (
           <Button
             variant="outline"
@@ -261,7 +245,7 @@ export default function SymptomAnalyzer() {
             New Symptom Check
           </Button>
         )}
-      </div>
+      </PortalHeading>
 
       <fieldset hidden={Boolean(triageResult)} onChange={clearError} disabled={isAnalyzing} className="min-w-0 space-y-4">
         <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900 dark:bg-red-950/40 dark:text-red-200">

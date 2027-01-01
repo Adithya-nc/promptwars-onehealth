@@ -1,42 +1,20 @@
+import PortalHeading from '../layout/PortalHeading'
 import { useState, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useDropzone } from 'react-dropzone'
 import {
   UploadCloud, FileText, Check, TrendingUp, TrendingDown,
-  Minus, Sparkles, Download, Save, RotateCcw, Copy, ShieldCheck,
+  Minus, Sparkles, Printer, Save, RotateCcw, Copy,
   Calendar, Clock, CheckCircle2, Activity, Pill
 } from 'lucide-react'
 import { Button } from '../ui/Button'
 import { GlassCard } from '../ui/Card'
-import { ProgressBar } from '../ui/index'
 import { useRecordsStore } from '../../store/recordsStore'
+import { useAuthStore } from '../../store/authStore'
 import { useUserStore } from '../../store/userStore'
 import { useToast } from '../ui/Toast'
 import { aiService } from '../../services/aiService'
 import { cn, formatDate } from '../../utils/formatters'
-
-const STEPS = ['Uploading Record', 'Extracting Telemetry', 'Comparing Bio-Markers', 'Compiling AI Summary']
-
-const MOCK_ANALYSIS = {
-  report_type: 'Complete Blood Count (CBC)',
-  report_date: null,
-  extracted_values: [
-    { parameter: 'Haemoglobin', value: '11.2', unit: 'g/dL', reference_range: '12.0–16.0', status: 'low', plain_explanation: 'Your haemoglobin is slightly below normal — this may indicate mild anaemia.' },
-    { parameter: 'WBC Count', value: '6,800', unit: 'cells/μL', reference_range: '4,500–11,000', status: 'normal', plain_explanation: 'Your white blood cell count is normal — no signs of active infection.' },
-    { parameter: 'Platelets', value: '2,45,000', unit: '/μL', reference_range: '1,50,000–4,00,000', status: 'normal', plain_explanation: 'Platelet count is in the healthy range — good blood clotting ability.' },
-    { parameter: 'Fasting Glucose', value: '98', unit: 'mg/dL', reference_range: '70–100', status: 'normal', plain_explanation: 'Fasting blood sugar is within normal range. Your glucose regulation is good.' },
-    { parameter: 'Serum Iron', value: '52', unit: 'μg/dL', reference_range: '60–170', status: 'low', plain_explanation: 'Iron levels are slightly low, which may be contributing to the low haemoglobin.' },
-  ],
-  overall_summary: 'Your blood report shows mild iron-deficiency anaemia. Most other parameters including white blood cells, platelets, and blood sugar are within normal ranges. The low iron and haemoglobin values suggest you may benefit from dietary changes or iron supplementation.',
-  abnormal_findings: ['Haemoglobin below normal range', 'Serum Iron slightly low'],
-  suggested_actions: [
-    'Increase iron-rich foods: spinach, lentils, red meat, fortified cereals.',
-    'Take Vitamin C with meals to enhance iron absorption.',
-    'Consider iron supplementation after consulting your doctor.',
-    'Retest CBC and iron profile in 3 months.',
-  ],
-  urgency: 'routine',
-}
 
 const statusIcons = {
   normal:   { icon: <Minus size={12} />,      color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400' },
@@ -50,8 +28,7 @@ export default function ReportAnalyzer() {
   const [files, setFiles] = useState([])
   const [customText, setCustomText] = useState('')
   const [reportType, setReportType] = useState('report')
-  const [progress, setProgress] = useState(0)
-  const [currentStep, setCurrentStep] = useState(0)
+  const [error, setError] = useState('')
   const [result, setResult] = useState(null)
   const [copiedId, setCopiedId] = useState(false)
   
@@ -64,10 +41,17 @@ export default function ReportAnalyzer() {
   const records = useRecordsStore(s => s.records)
   const profile = useUserStore(s => s.profile)
   const toast = useToast()
-  const patientId = profile?.patient_id || 'OH-P-AAAB2C3'
+  const account = useAuthStore(s => s.user)
+  const patientId = profile?.patient_id || account?.patient_id
+  const name = profile?.name || account?.name || 'Patient'
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(patientId)
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(patientId)
+    } catch {
+      toast.error('Copy unavailable', 'Select and copy the ID manually.')
+      return
+    }
     setCopiedId(true)
     toast.success('Patient ID Copied', `${patientId} copied to clipboard`)
     setTimeout(() => setCopiedId(false), 2000)
@@ -83,22 +67,21 @@ export default function ReportAnalyzer() {
 
   const handleAnalyze = async () => {
     setStep('processing')
-    const aiPromise = aiService.analyzeReport({
-      file_name: files[0]?.name || 'Clinical Pathology Report',
-      text: customText || files[0]?.name || 'Haemoglobin: 11.2, WBC: 6800, Glucose: 98, Iron: 52'
-    }).catch(err => {
-      console.warn('AI report service fallback:', err)
-      return { analysis: MOCK_ANALYSIS }
-    })
-
-    for (let i = 0; i < STEPS.length; i++) {
-      setCurrentStep(i)
-      setProgress(((i + 1) / STEPS.length) * 100)
-      await new Promise(r => setTimeout(r, 600))
+    setError('')
+    let analysis
+    try {
+      const response = await aiService.analyzeReport({
+        file_name: files[0]?.name || 'Clinical Pathology Report',
+        text: customText.trim(),
+      })
+      analysis = response?.analysis
+      if (!analysis?.overall_summary || !Array.isArray(analysis.extracted_values) ||
+          !Array.isArray(analysis.suggested_actions)) throw new Error('Incomplete analysis')
+    } catch {
+      setError('We couldn’t analyze this report. Check the text and try again. Your entries are still here.')
+      setStep('upload')
+      return
     }
-
-    const res = await aiPromise
-    const analysis = res?.analysis || MOCK_ANALYSIS
     setResult(analysis)
 
     // Check date in report
@@ -118,11 +101,11 @@ export default function ReportAnalyzer() {
   const handleSave = () => {
     addRecord({
       id: `rec-${Date.now()}`,
-      type: reportType || 'report',
+      type: 'report',
       date: effectiveDate,
       title: result?.report_type || files[0]?.name || 'Analyzed Diagnostic Report',
       patient_id: patientId,
-      metadata: { doctor_name: 'oneHealth AI', hospital: 'Clinical Pathology Lab', patient_id: patientId, notes: '' },
+      metadata: { doctor_name: 'oneHealth AI', reportType, patient_id: patientId, notes: '' },
       ai_analysis: {
         summary: result?.overall_summary,
         extracted_values: result?.extracted_values,
@@ -131,15 +114,15 @@ export default function ReportAnalyzer() {
         urgency: result?.urgency,
       },
     })
-    toast.success('Saved to Passport', `Report dated ${effectiveDate} linked to Patient ID ${patientId}.`)
+    toast.success('Saved to Passport', `Report dated ${effectiveDate} added to your records.`)
   }
 
   const handleReset = () => {
     setStep('upload')
     setFiles([])
     setResult(null)
-    setProgress(0)
-    setCurrentStep(0)
+    setCustomText('')
+    setError('')
     setIsEditingDate(false)
   }
 
@@ -199,17 +182,7 @@ export default function ReportAnalyzer() {
 
   return (
     <div className="page-container py-6 space-y-6 max-w-4xl mx-auto relative z-10">
-      <div className="text-center mb-8">
-        <motion.div 
-          animate={{ rotate: [0, 10, -10, 0] }}
-          transition={{ repeat: Infinity, duration: 4 }}
-          className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-blue-500 mb-4 shadow-lg shadow-purple-500/20"
-        >
-          <Sparkles size={28} className="text-white" />
-        </motion.div>
-        <h1 className="text-3xl font-black text-[var(--color-text-primary)]">AI Report Analyzer</h1>
-        <p className="text-[var(--color-text-secondary)] mt-1.5 max-w-md mx-auto text-sm">Upload diagnostic medical records. The parser identifies variables and details them immediately.</p>
-      </div>
+      <PortalHeading icon={FileText} title="AI Report Analyzer" description="Upload diagnostic medical records for reference and paste the text you want analyzed." />
 
       <AnimatePresence mode="wait">
         {step === 'upload' && (
@@ -285,12 +258,14 @@ export default function ReportAnalyzer() {
               )}
             </motion.div>
 
-            {/* Optional manual text input for report or notes */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                Or paste lab values, biomarker telemetry, or doctor notes:
-              </label>
+            <div className="space-y-2">
+              <label htmlFor="report-text" className="text-sm font-semibold">Report text or lab values</label>
+              <p id="report-hint" className="text-xs text-[var(--color-text-secondary)]">
+                The analyzer uses the text below and the optional file name. It cannot read the contents of a PDF or image.
+              </p>
               <textarea
+                id="report-text"
+                aria-describedby="report-hint"
                 rows={3}
                 value={customText}
                 onChange={e => setCustomText(e.target.value)}
@@ -299,11 +274,12 @@ export default function ReportAnalyzer() {
               />
             </div>
 
+            {error && <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-300">{error}</p>}
             <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }}>
               <Button
                 onClick={handleAnalyze}
                 className="w-full h-14 text-base font-bold shadow-xl shadow-blue-500/10 hover:shadow-2xl hover:shadow-blue-500/20"
-                disabled={files.length === 0 && !customText.trim()}
+                disabled={!customText.trim()}
                 leftIcon={<Sparkles size={18} />}
               >
                 Analyze Report with AI
@@ -327,25 +303,7 @@ export default function ReportAnalyzer() {
                 <Sparkles size={24} className="text-white animate-pulse" />
               </div>
             </div>
-            <div className="max-w-md w-full space-y-5">
-              <ProgressBar value={progress} color="primary" showPercent />
-              <div className="space-y-3 bg-[var(--color-surface)]/60 backdrop-blur-md border border-[var(--color-border)] rounded-2xl p-5">
-                {STEPS.map((s, i) => (
-                  <motion.div 
-                    key={i} 
-                    initial={{ x: -10, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    transition={{ delay: i * 0.1 }}
-                    className={cn('flex items-center gap-3 text-xs font-bold transition-all', i <= currentStep ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]')}
-                  >
-                    <div className={cn('w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 transition-colors', i < currentStep ? 'bg-emerald-500 text-white' : i === currentStep ? 'bg-purple-600 text-white' : 'bg-[var(--color-surface-2)] text-[var(--color-text-muted)]')}>
-                      {i < currentStep ? <Check size={12} /> : <span className="font-bold">{i + 1}</span>}
-                    </div>
-                    {s}
-                  </motion.div>
-                ))}
-              </div>
-            </div>
+            <p role="status" className="font-semibold">Analyzing report text…</p>
           </motion.div>
         )}
 
@@ -355,26 +313,23 @@ export default function ReportAnalyzer() {
             initial={{ opacity: 0, scale: 0.98, y: 15 }} 
             animate={{ opacity: 1, scale: 1, y: 0 }} 
             transition={{ duration: 0.4 }}
-            className="space-y-6"
+            className="space-y-6 printable-report"
           >
             {/* Patient & Report Identity Dossier */}
             <GlassCard className="p-4 bg-[var(--color-surface)] border border-[var(--color-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-500/10 to-purple-500/10 dark:from-blue-500/20 dark:to-purple-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-sm shrink-0 border border-blue-200/50 dark:border-blue-500/20">
-                  {profile?.name?.split(' ').map(n => n[0]).join('').slice(0, 2) || 'PS'}
+                  {name.split(' ').map(n => n[0]).join('').slice(0, 2)}
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sm text-[var(--color-text-primary)]">{profile?.name || 'Priya Sharma'}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
-                      <ShieldCheck size={11} /> Verified Passport
-                    </span>
+                    <span className="font-bold text-sm text-[var(--color-text-primary)]">{name}</span>
                   </div>
                   <p className="text-xs text-[var(--color-text-muted)] mt-0.5 font-medium">Document: {files[0]?.name || result.report_type}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-start sm:self-center">
+              {patientId && <div className="flex items-center gap-2 self-start sm:self-center">
                 <div className="text-right sm:block hidden">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-text-muted)] block">Patient ID</span>
                 </div>
@@ -389,7 +344,7 @@ export default function ReportAnalyzer() {
                     {copiedId ? <Check size={12} className="text-emerald-600" aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                   </button>
                 </div>
-              </div>
+              </div>}
             </GlassCard>
 
             {/* Document Date Detection & Verification Card */}
@@ -669,7 +624,7 @@ export default function ReportAnalyzer() {
                 <Button className="w-full h-12 shadow-lg shadow-blue-500/10 hover:shadow-xl hover:shadow-blue-500/20 transition-all duration-300" leftIcon={<Save size={16} />} onClick={handleSave}>Save to Passport</Button>
               </motion.div>
               <motion.div className="flex-1" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
-                <Button variant="outline" className="w-full h-12" leftIcon={<Download size={16} />}>Download PDF Summary</Button>
+                <Button variant="outline" className="w-full h-12" onClick={() => window.print()} leftIcon={<Printer size={16} />}>Print or save PDF</Button>
               </motion.div>
               <motion.div className="flex-1" whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
                 <Button variant="outline" className="w-full h-12" leftIcon={<RotateCcw size={16} />} onClick={handleReset}>Analyze Another</Button>

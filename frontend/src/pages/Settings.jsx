@@ -1,14 +1,13 @@
-import React, { useState } from 'react'
+import PortalHeading from '../components/layout/PortalHeading'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
-  User, Shield, Bell, Palette, Lock, Heart, UserCheck,
-  ChevronRight, Check, AlertTriangle, Phone, Mail,
-  Eye, EyeOff, Trash2, Download, LogOut, Stethoscope, Copy, CheckCircle2
+  User, Shield, Bell, Palette, Lock, Heart, UserCheck, Check, Phone, Mail,
+  Eye, EyeOff, Trash2, Download, LogOut, Copy, Settings2
 } from 'lucide-react'
 import { useUserStore } from '../store/userStore'
 import { useAuthStore } from '../store/authStore'
 import { useUIStore } from '../store/uiStore'
-import { useNotificationStore } from '../store/notificationStore'
 import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Avatar } from '../components/ui/index'
@@ -83,20 +82,26 @@ function Toggle({ value, onChange, disabled }) {
 
 // ─── Section: Account ────────────────────────────────────────────────────────
 function AccountSection() {
+  const account = useAuthStore(s => s.user)
   const profile = useUserStore(s => s.profile)
   const updateProfile = useUserStore(s => s.updateProfile)
   const toast = useToast()
   const [form, setForm] = useState({
-    name: profile?.name || '',
-    email: profile?.email || '',
-    phone: profile?.phone || '',
+    name: profile?.name || account?.name || '',
+    email: profile?.email || account?.email || '',
+    phone: profile?.phone || account?.phone || '',
   })
   const [saving, setSaving] = useState(false)
   const [copiedId, setCopiedId] = useState(false)
-  const patientId = profile?.patient_id || 'OH-P-AAAB2C3'
+  const patientId = profile?.patient_id || account?.patient_id
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(patientId)
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(patientId)
+    } catch {
+      toast.error('Copy unavailable', 'Select and copy the ID manually.')
+      return
+    }
     setCopiedId(true)
     toast.success('Patient ID Copied', `${patientId} copied to clipboard`)
     setTimeout(() => setCopiedId(false), 2000)
@@ -121,15 +126,12 @@ function AccountSection() {
           <div>
             <div className="flex items-center gap-2">
               <p className="font-bold text-[var(--color-text-primary)] text-base">{form.name || 'No name set'}</p>
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400 rounded-full flex items-center gap-1">
-                <CheckCircle2 size={10} /> Verified Patient
-              </span>
             </div>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{form.email}</p>
           </div>
         </div>
 
-        {/* Unique Patient ID Badge in Header */}
+        {patientId && (
         <div className="flex flex-col sm:items-end gap-1.5 p-3 sm:p-0 bg-[var(--color-surface)] sm:bg-transparent rounded-xl border sm:border-0 border-[var(--color-border)]/50">
           <span className="text-[10px] uppercase font-bold text-[var(--color-text-muted)] tracking-wider">Unique Patient ID</span>
           <div className="flex items-center gap-2">
@@ -147,25 +149,7 @@ function AccountSection() {
             </Button>
           </div>
         </div>
-      </div>
-
-      {/* Patient ID Information Box */}
-      <div className="p-4 rounded-xl border border-blue-200/60 dark:border-blue-500/20 bg-blue-50/50 dark:bg-blue-500/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300">
-              ABDM Digital ID
-            </span>
-            <span className="text-xs font-mono font-bold text-[var(--color-text-primary)]">{patientId}</span>
-          </div>
-          <p className="text-xs text-[var(--color-text-muted)] mt-1">
-            This is your permanent OneHealth passport identifier. Doctors use this ID to locate your file and request access.
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={handleCopyId} className="self-start sm:self-center font-bold text-xs gap-1.5 shrink-0 bg-white dark:bg-slate-800">
-          {copiedId ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-          {copiedId ? 'Copied ID' : 'Copy Patient ID'}
-        </Button>
+        )}
       </div>
 
       <div className="space-y-4">
@@ -477,16 +461,18 @@ export default function Settings() {
   }
 
   return (
-    <div className="page-container py-6">
+    <div className="page-container py-6 space-y-6">
+      <PortalHeading icon={Settings2} title="Settings" description="Manage your account, privacy and preferences." />
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Sidebar nav */}
         <aside className="lg:w-56 flex-shrink-0">
-          <nav className="space-y-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-2">
+          <nav aria-label="Settings sections" className="settings-nav lg:space-y-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-2">
             {SECTIONS.map(sec => {
               const Icon = sec.icon
               return (
                 <button
                   key={sec.id}
+                  aria-pressed={activeSection === sec.id}
                   onClick={() => setActiveSection(sec.id)}
                   className={cn(
                     'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left',
